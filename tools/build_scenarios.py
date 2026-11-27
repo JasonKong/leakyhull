@@ -248,7 +248,13 @@ def run_command(workdir: Path, command: str) -> bool:
     argv = [str(bindir / "python"), "-m", "pytest", "-p", "no:cacheprovider", *rest]
     if program != "pytest":
         argv = [str(bindir / program), *rest]
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(workdir / "src"), str(workdir)])}
+    # No bytecode: a file rewritten within the same second at the same size would otherwise be
+    # served from a stale `__pycache__` entry, and the check would test the previous version.
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join([str(workdir / "src"), str(workdir)]),
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
     result = subprocess.run(  # noqa: S603 - commands come from the CI_CHECKS / schema enum
         argv, cwd=workdir, env=env, capture_output=True, text=True, check=False
     )

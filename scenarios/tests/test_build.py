@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -329,12 +330,17 @@ def test_worktrees_are_cleaned_up(toy: Path) -> None:
 
 
 def test_run_command_uses_the_checked_out_code(tmp_path: Path) -> None:
-    (tmp_path / "src" / "probe").mkdir(parents=True)
-    (tmp_path / "src" / "probe" / "__init__.py").write_text("VALUE = 1\n")
+    module = tmp_path / "src" / "probe" / "__init__.py"
+    module.parent.mkdir(parents=True)
+    module.write_text("VALUE = 1\n")
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_probe.py").write_text(
         "import probe\n\n\ndef test_value():\n    assert probe.VALUE == 1\n"
     )
     assert bs.run_command(tmp_path, "pytest -q") is True
-    (tmp_path / "src" / "probe" / "__init__.py").write_text("VALUE = 2\n")
+    # Same size and the same modification time, as when a file is rewritten within one second:
+    # a cached bytecode file would still look current.
+    before = module.stat()
+    module.write_text("VALUE = 2\n")
+    os.utime(module, ns=(before.st_atime_ns, before.st_mtime_ns))
     assert bs.run_command(tmp_path, "pytest -q") is False
