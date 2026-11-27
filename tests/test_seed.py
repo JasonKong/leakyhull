@@ -1,3 +1,4 @@
+import re
 import secrets
 from collections.abc import Iterator
 
@@ -46,6 +47,11 @@ def test_rows_are_valid() -> None:
         line = {"price_cents": order["unit_price_cents"], "quantity": order["quantity"]}
         assert order["total_cents"] == pricing.total(line)
     assert all(adj["delta"] != 0 for adj in data.stock_adjustments)
+
+
+@pytest.mark.parametrize("name", ["adjectives", "nouns", "given_names", "family_names"])
+def test_word_lists_hold_one_capitalised_word_per_line(name: str) -> None:
+    assert [word for word in seed._words(name) if not re.fullmatch(r"[A-Z][a-z]+", word)] == []
 
 
 def test_load_and_digest(conn: Connection) -> None:
