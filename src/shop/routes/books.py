@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 
-from shop import books, isbn, search
+from shop import books, inventory, isbn, search
 from shop.auth import require_admin
 from shop.books import BookRow, SortKey, SortOrder
 from shop.errors import domain_error, is_unique_violation
@@ -151,3 +151,51 @@ def delete_book(book_id: int, db: DbDep) -> Response:
     if not deleted:
         raise not_found(book_id)
     return Response(status_code=204)
+
+
+class AdjustmentCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: inventory.Reason
+    quantity: int
+    note: str | None = Field(default=None, max_length=500)
+
+
+class AdjustmentOut(BaseModel):
+    id: int
+    book_id: int
+    reason: str
+    delta: int
+    stock_after: int
+    note: str | None
+    created_at: datetime
+
+
+def adjustment_out(adjustment: inventory.AdjustmentRow) -> dict[str, Any]:
+    return AdjustmentOut.model_validate(adjustment, from_attributes=True).model_dump(mode="json")
+
+
+@router.post("/books/{book_id}/stock-adjustments", status_code=201, dependencies=[Admin])
+def adjust_stock(book_id: int, payload: AdjustmentCreate, db: DbDep) -> dict[str, Any]:
+    with db.transaction() as conn:
+        adjustment = inventory.adjust_stock(
+            conn, book_id, payload.reason, payload.quantity, payload.note
+        )
+    return adjustment_out(adjustment)
+
+
+@router.get("/books/{book_id}/stock-adjustments")
+def list_adjustments(
+    book_id: int, db: DbDep, page: PageNo = 1, page_size: PageSize = 20
+) -> dict[str, Any]:
+    with db.transaction() as conn:
+        if books.get_book(conn, book_id) is None:
+            raise not_found(book_id)
+        result = inventory.list_adjustments(conn, book_id, page=page, page_size=page_size)
+    return {
+        "items": [adjustment_out(a) for a in result.items],
+        "page": result.page,
+        "page_size": result.page_size,
+        "total": result.total,
+        "has_next": result.has_next,
+    }

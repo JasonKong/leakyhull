@@ -122,3 +122,18 @@ def make_book(client: TestClient, admin: dict[str, str]):  # type: ignore[no-unt
         return book
 
     return create
+
+
+_email_counter = iter(range(1, 1_000_000))
+
+
+@pytest.fixture
+def make_customer(client: TestClient):  # type: ignore[no-untyped-def]
+    def create(email: str | None = None) -> dict[str, object]:
+        address = email or f"reader-{next(_email_counter):06d}@example.test"
+        response = client.post("/customers", json={"email": address})
+        assert response.status_code == 201, response.text
+        customer: dict[str, object] = response.json()
+        return customer
+
+    return create
