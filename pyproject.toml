@@ -5,10 +5,16 @@ description = "A small bookstore inventory API with seeded defects, used as a ta
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "fastapi>=0.165.0",
+    "psycopg[binary]>=3.3.9",
+    "sqlalchemy>=2.1.9",
+    "uvicorn>=0.54.0",
+]
 
 [dependency-groups]
 dev = [
+  "httpx>=0.29.0",
   "mypy>=1.13",
   "pytest>=8.3",
   "pytest-cov>=6.0",
@@ -31,7 +37,8 @@ src = ["src", "tests", "tools"]
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+# Tests assert, and pass fixture tokens and fixed subprocess arguments.
+"tests/**" = ["S101", "S105", "S106", "S603"]
 
 [tool.mypy]
 strict = true
@@ -42,6 +49,11 @@ mypy_path = "src"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --cov=shop --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=90"
+filterwarnings = [
+  "error",
+  # Starlette suggests a successor to httpx for its test client; httpx stays until M8 decides.
+  "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
+]
 
 [tool.coverage.run]
 source = ["shop"]
