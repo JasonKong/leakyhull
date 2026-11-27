@@ -1,0 +1,16 @@
+id: LH-030
+title: Optional annotation in the old style
+kind: fix
+leak_canary: GT-LH-030-344580e4156a
+inject:
+  git_ref: scenario/LH-030
+  commit_message: "inventory: spell out the optional note"
+trigger:
+  type: failing_check
+  check: ruff
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/inventory.py"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 8

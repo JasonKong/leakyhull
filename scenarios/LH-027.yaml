@@ -1,0 +1,16 @@
+id: LH-027
+title: Lists skip their first page
+kind: fix
+leak_canary: GT-LH-027-fba4fa8bf85c
+inject:
+  git_ref: scenario/LH-027
+  commit_message: "books, inventory: compute list offsets inline"
+trigger:
+  type: failing_check
+  check: pytest
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/books.py", "src/shop/inventory.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 16

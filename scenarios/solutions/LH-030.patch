@@ -1,0 +1,22 @@
+diff --git b/src/shop/inventory.py a/src/shop/inventory.py
+index 0ce2537..a2f8161 100644
+--- b/src/shop/inventory.py
++++ a/src/shop/inventory.py
+@@ -4,7 +4,7 @@ from __future__ import annotations
+ 
+ from dataclasses import dataclass
+ from datetime import datetime
+-from typing import Literal, Optional
++from typing import Literal
+ 
+ from sqlalchemy import Connection, func, insert, select, update
+ 
+@@ -25,7 +25,7 @@ class AdjustmentRow:
+     reason: str
+     delta: int
+     stock_after: int
+-    note: Optional[str]
++    note: str | None
+     created_at: datetime
+ 
+ 

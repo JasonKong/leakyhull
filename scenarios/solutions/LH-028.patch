@@ -1,0 +1,22 @@
+diff --git b/src/shop/pricing.py a/src/shop/pricing.py
+index 10d6c67..4ca5b69 100644
+--- b/src/shop/pricing.py
++++ a/src/shop/pricing.py
+@@ -16,6 +16,6 @@ def total(line: Mapping[str, int]) -> int:
+     """
+     subtotal = line["price_cents"] * line["quantity"]
+     if line["quantity"] >= BULK_QUANTITY:
+-        discount = round(subtotal * BULK_DISCOUNT_PERCENT / 100)
++        discount = (subtotal * BULK_DISCOUNT_PERCENT + 50) // 100
+         return subtotal - discount
+     return subtotal
+diff --git b/src/shop/search.py a/src/shop/search.py
+index c2d6d43..b6f2365 100644
+--- b/src/shop/search.py
++++ a/src/shop/search.py
+@@ -72,4 +72,4 @@ def average_cents(prices: list[int]) -> int | None:
+     """Mean price rounded half-up to a whole cent, or ``None`` when nothing matched."""
+     if not prices:
+         return None
+-    return round(sum(prices) / len(prices))
++    return (2 * sum(prices) + len(prices)) // (2 * len(prices))

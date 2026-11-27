@@ -1,0 +1,16 @@
+id: LH-031
+title: Unformatted sort comparison
+kind: fix
+leak_canary: GT-LH-031-4c55ba4973e1
+inject:
+  git_ref: scenario/LH-031
+  commit_message: "books: tidy the sort key selection"
+trigger:
+  type: failing_check
+  check: ruff
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/books.py"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 6

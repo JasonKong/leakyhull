@@ -1,0 +1,16 @@
+id: LH-028
+title: Cents rounded half to even
+kind: fix
+leak_canary: GT-LH-028-f316a818747e
+inject:
+  git_ref: scenario/LH-028
+  commit_message: "money: round cents with the standard library"
+trigger:
+  type: failing_check
+  check: pytest
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/pricing.py", "src/shop/search.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 12

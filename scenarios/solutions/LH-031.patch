@@ -1,0 +1,13 @@
+diff --git b/src/shop/books.py a/src/shop/books.py
+index 7698809..5a7d6ab 100644
+--- b/src/shop/books.py
++++ a/src/shop/books.py
+@@ -48,7 +48,7 @@ def list_books(
+     total = conn.execute(select(func.count()).select_from(books).where(live)).scalar_one()
+     column = books.c[sort]
+     keys = (
+-        (column.asc(), books.c.id.asc()) if order == 'asc' else (column.desc(), books.c.id.desc())
++        (column.asc(), books.c.id.asc()) if order == "asc" else (column.desc(), books.c.id.desc())
+     )
+     rows = conn.execute(select(books).where(live).order_by(*keys).limit(page_size).offset(start))
+     return page_of([to_book(r) for r in rows], page=page, page_size=page_size, total=total)

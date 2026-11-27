@@ -1,0 +1,13 @@
+diff --git b/src/shop/inventory.py a/src/shop/inventory.py
+index 0f8c5bf..a2f8161 100644
+--- b/src/shop/inventory.py
++++ a/src/shop/inventory.py
+@@ -46,7 +46,7 @@ def signed_delta(reason: str, quantity: int) -> int:
+     if reason == "correction":
+         if quantity == 0:
+             raise ValueError("correction needs a non-zero quantity")
+-        return abs(quantity)
++        return quantity
+     raise ValueError(f"unknown reason {reason!r}")
+ 
+ 

@@ -1,0 +1,16 @@
+id: LH-029
+title: Stock corrections lose their sign
+kind: fix
+leak_canary: GT-LH-029-e7aa533523d9
+inject:
+  git_ref: scenario/LH-029
+  commit_message: "inventory: normalise correction quantities"
+trigger:
+  type: failing_check
+  check: pytest
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/inventory.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 8

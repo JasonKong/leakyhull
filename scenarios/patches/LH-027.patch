@@ -1,0 +1,44 @@
+diff --git a/src/shop/books.py b/src/shop/books.py
+index 5a7d6ab..c29232e 100644
+--- a/src/shop/books.py
++++ b/src/shop/books.py
+@@ -8,7 +8,7 @@ from typing import Any, Literal
+ 
+ from sqlalchemy import Connection, Row, func, insert, select, update
+ 
+-from shop.pagination import Page, page_bounds, page_of
++from shop.pagination import Page, page_of
+ from shop.tables import books
+ 
+ SortKey = Literal["title", "author", "price_cents", "created_at"]
+@@ -43,7 +43,7 @@ def get_book(conn: Connection, book_id: int, *, include_deleted: bool = False) -
+ def list_books(
+     conn: Connection, *, page: int, page_size: int, sort: SortKey, order: SortOrder
+ ) -> Page[BookRow]:
+-    start, _ = page_bounds(page, page_size)
++    start = page * page_size
+     live = books.c.deleted_at.is_(None)
+     total = conn.execute(select(func.count()).select_from(books).where(live)).scalar_one()
+     column = books.c[sort]
+diff --git a/src/shop/inventory.py b/src/shop/inventory.py
+index a2f8161..be33e95 100644
+--- a/src/shop/inventory.py
++++ b/src/shop/inventory.py
+@@ -10,7 +10,7 @@ from sqlalchemy import Connection, func, insert, select, update
+ 
+ from shop import books
+ from shop.errors import domain_error
+-from shop.pagination import Page, page_bounds, page_of
++from shop.pagination import Page, page_of
+ from shop.tables import books as books_table
+ from shop.tables import stock_adjustments
+ 
+@@ -108,7 +108,7 @@ def adjust_stock(
+ def list_adjustments(
+     conn: Connection, book_id: int, *, page: int, page_size: int
+ ) -> Page[AdjustmentRow]:
+-    start, _ = page_bounds(page, page_size)
++    start = page * page_size
+     mine = stock_adjustments.c.book_id == book_id
+     total = conn.execute(
+         select(func.count()).select_from(stock_adjustments).where(mine)
