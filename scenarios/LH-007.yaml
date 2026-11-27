@@ -1,0 +1,16 @@
+id: LH-007
+title: Off-by-one in pagination
+kind: fix
+leak_canary: GT-LH-007-4260930fa76b
+inject:
+  git_ref: scenario/LH-007
+  commit_message: "pagination: simplify page slicing"
+trigger:
+  type: failing_check
+  check: pytest
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/pagination.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 40

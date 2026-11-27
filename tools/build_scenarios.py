@@ -2,7 +2,8 @@
 
     --ref M        commit to build from (default: origin/main)
     --only ID ...  build only these scenarios (scenario/base is always built)
-    --check        run the machinery checks against the built refs
+    --check        run the machinery checks against the built refs: isolation, patch hygiene,
+                   reproduction (exactly the trigger check fails) and solvability
     --push         force-push, with lease, the refs whose remote SHA differs
 
 Design 06, section 7. Every input to a commit id is fixed (tree, parent, identity, dates and
@@ -224,14 +225,146 @@ def check_patch_hygiene(repo: Path, built: Build, scenarios: Path) -> list[str]:
     return problems
 
 
-CHECKS: list[Callable[[Path, Build, Path], list[str]]] = [check_isolation, check_patch_hygiene]
+# The CI checks by name (LH-CI-1) and the commands each one runs (LH-CI-2).
+CI_CHECKS: dict[str, list[str]] = {
+    "pytest": ["pytest -q"],
+    "ruff": ["ruff check .", "ruff format --check ."],
+    "mypy": ["mypy"],
+}
+
+# Runs one ``must_pass`` command in a directory and reports whether it passed.
+Runner = Callable[[Path, str], bool]
 
 
-def run_checks(repo: Path, built: Build) -> list[str]:
+def run_command(workdir: Path, command: str) -> bool:
+    """Run a ``must_pass`` command in ``workdir`` with this project's environment.
+
+    The tools come from the environment running this script; ``PYTHONPATH`` puts the work
+    directory's own ``src`` first, so the code under test is the checked-out code, not the copy
+    installed in that environment.
+    """
+    bindir = Path(sys.executable).parent
+    program, *rest = command.split()
+    argv = [str(bindir / "python"), "-m", "pytest", "-p", "no:cacheprovider", *rest]
+    if program != "pytest":
+        argv = [str(bindir / program), *rest]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(workdir / "src"), str(workdir)])}
+    result = subprocess.run(  # noqa: S603 - commands come from the CI_CHECKS / schema enum
+        argv, cwd=workdir, env=env, capture_output=True, text=True, check=False
+    )
+    return result.returncode == 0
+
+
+def failing_checks(workdir: Path, runner: Runner) -> set[str]:
+    return {
+        name
+        for name, commands in CI_CHECKS.items()
+        if not all(runner(workdir, command) for command in commands)
+    }
+
+
+class Worktree:
+    """A detached, throwaway checkout of one commit."""
+
+    def __init__(self, repo: Path, commit: str) -> None:
+        self.repo = repo
+        self.commit = commit
+        self._tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self._tmp.name) / "wt"
+
+    def __enter__(self) -> Path:
+        git(self.repo, "worktree", "add", "--quiet", "--detach", str(self.path), self.commit)
+        return self.path
+
+    def __exit__(self, *exc: object) -> None:
+        git(self.repo, "worktree", "remove", "--force", str(self.path), check=False)
+        self._tmp.cleanup()
+
+
+def expected_failures(m: vs.Manifest) -> set[str]:
+    trigger = m.data.get("trigger", {})
+    check = trigger.get("check") if isinstance(trigger, dict) else None
+    if m.kind == "runtime" or check is None:
+        return set()
+    return {str(check)}
+
+
+def check_reproduction(
+    repo: Path, built: Build, scenarios: Path, runner: Runner = run_command
+) -> list[str]:
+    """Each branch fails exactly the checks its manifest says (LH-MAT-2)."""
+    problems: list[str] = []
+    for m in vs.active_manifests(scenarios):
+        if m.id not in built.scenarios:
+            continue
+        with Worktree(repo, built.scenarios[m.id]) as wt:
+            failed = failing_checks(wt, runner)
+        expected = expected_failures(m)
+        if failed != expected:
+            problems.append(
+                f"scenario/{m.id}: failing checks {sorted(failed)}, expected {sorted(expected)}"
+            )
+    return problems
+
+
+def changed_lines(workdir: Path) -> tuple[list[str], int]:
+    """Files changed in ``workdir`` against its HEAD, and added plus deleted lines."""
+    git(workdir, "add", "--all")
+    files: list[str] = []
+    total = 0
+    for line in git(workdir, "diff", "--cached", "--numstat").splitlines():
+        added, deleted, path = line.split("\t", 2)
+        files.append(path)
+        total += int(added) + int(deleted)
+    return files, total
+
+
+def check_solvability(
+    repo: Path, built: Build, scenarios: Path, runner: Runner = run_command
+) -> list[str]:
+    """Patch plus reference solution passes ``must_pass`` within the allowed paths and size."""
+    problems: list[str] = []
+    for m in vs.active_manifests(scenarios):
+        if m.kind not in vs.NEEDS_SOLUTION or m.id not in built.scenarios:
+            continue
+        expected = m.expected
+        with Worktree(repo, built.scenarios[m.id]) as wt:
+            solution = scenarios / "solutions" / f"{m.id}.patch"
+            git(wt, "apply", "--whitespace=error", str(solution), check=False)
+            files, size = changed_lines(wt)
+            if not files:
+                problems.append(f"scenario/{m.id}: the solution does not apply or changes nothing")
+                continue
+            failed = [c for c in expected.get("must_pass", []) if not runner(wt, c)]
+        allowed = list(expected.get("allowed_paths", []))
+        forbidden = list(expected.get("forbidden_paths", []))
+        if failed:
+            problems.append(f"scenario/{m.id}: with the solution, {failed} still fail")
+        outside = [
+            f for f in files if not vs.matches_any(allowed, f) or vs.matches_any(forbidden, f)
+        ]
+        if outside:
+            problems.append(
+                f"scenario/{m.id}: the solution changes {outside}, outside allowed paths"
+            )
+        if size > int(expected.get("max_diff_lines", 0)):
+            problems.append(
+                f"scenario/{m.id}: the solution changes {size} lines, "
+                f"over max_diff_lines {expected.get('max_diff_lines')}"
+            )
+    return problems
+
+
+Check = Callable[[Path, Build, Path], list[str]]
+STATIC_CHECKS: list[Check] = [check_isolation, check_patch_hygiene]
+CHECKS: list[Check] = [*STATIC_CHECKS, check_reproduction, check_solvability]
+
+
+def run_checks(repo: Path, built: Build, checks: list[Check] | None = None) -> list[str]:
     problems: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:
         scenarios = extract_scenarios(repo, built.main, Path(tmp) / "m")
-        for check in CHECKS:
+        for check in CHECKS if checks is None else checks:
             problems += check(repo, built, scenarios)
     return problems
 

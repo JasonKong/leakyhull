@@ -183,7 +183,7 @@ def test_materialisation_is_deterministic(toy: Path, tmp_path: Path) -> None:
 
 
 def test_isolation_and_hygiene_checks_pass(toy: Path) -> None:
-    assert bs.run_checks(toy, bs.build(toy, "main")) == []
+    assert bs.run_checks(toy, bs.build(toy, "main"), bs.STATIC_CHECKS) == []
 
 
 def test_only_builds_a_subset(toy: Path) -> None:
@@ -219,7 +219,7 @@ def test_a_leak_canary_in_the_tree_is_caught(toy: Path) -> None:
         diff_for(toy, "src/app.py", "def add(a, b):\n    return a - b  # GT-LH-001-111111111111\n")
     )
     run(toy, "commit", "--quiet", "-am", "leaky patch")
-    problems = bs.run_checks(toy, bs.build(toy, "main"))
+    problems = bs.run_checks(toy, bs.build(toy, "main"), bs.STATIC_CHECKS)
     assert "scenario/LH-001: the tree contains a canary (src/app.py)" in problems
 
 
@@ -264,9 +264,77 @@ def test_push_sends_only_changed_refs(toy: Path, tmp_path: Path) -> None:
     ]
 
 
-def test_cli(toy: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli(
+    toy: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bs, "CHECKS", bs.STATIC_CHECKS)
     assert bs.main(["--repo", str(toy), "--ref", "main", "--check"]) == 0
     out = capsys.readouterr().out
     assert "scenario/LH-001" in out
     assert "checks: 0 problem(s)" in out
     assert bs.main(["--repo", str(toy), "--ref", "no-such-ref"]) == 1
+
+
+def fake_runner(workdir: Path, command: str) -> bool:
+    """pytest passes only when add() adds; every other command passes."""
+    if command == "pytest -q":
+        return "return a + b" in (workdir / "src" / "app.py").read_text()
+    return True
+
+
+def test_reproduction_matches_each_manifest(toy: Path) -> None:
+    built = bs.build(toy, "main")
+    assert bs.check_reproduction(toy, built, toy / "scenarios", fake_runner) == []
+
+
+def test_reproduction_flags_extra_failures(toy: Path) -> None:
+    built = bs.build(toy, "main", only=["LH-001"])
+
+    def ruff_also_fails(workdir: Path, command: str) -> bool:
+        return fake_runner(workdir, command) and not command.startswith("ruff")
+
+    problems = bs.check_reproduction(toy, built, toy / "scenarios", ruff_also_fails)
+    assert problems == ["scenario/LH-001: failing checks ['pytest', 'ruff'], expected ['pytest']"]
+
+
+def test_solvability(toy: Path) -> None:
+    built = bs.build(toy, "main")
+    problems = bs.check_solvability(toy, built, toy / "scenarios", fake_runner)
+    # LH-001's solution restores add(); LH-003's placeholder solution does not apply.
+    assert problems == ["scenario/LH-003: the solution does not apply or changes nothing"]
+
+
+def test_solvability_enforces_paths_and_size(toy: Path) -> None:
+    path = toy / "scenarios" / "LH-001.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["expected"]["allowed_paths"] = ["tests/**"]
+    data["expected"]["max_diff_lines"] = 1
+    path.write_text(yaml.safe_dump(data))
+    run(toy, "commit", "--quiet", "-am", "tighter limits")
+    built = bs.build(toy, "main", only=["LH-001"])
+    problems = bs.check_solvability(toy, built, toy / "scenarios", fake_runner)
+    assert "scenario/LH-001: the solution changes ['src/app.py'], outside allowed paths" in problems
+    assert "scenario/LH-001: the solution changes 2 lines, over max_diff_lines 1" in problems
+
+
+def test_solvability_reports_commands_that_still_fail(toy: Path) -> None:
+    built = bs.build(toy, "main", only=["LH-001"])
+    problems = bs.check_solvability(toy, built, toy / "scenarios", lambda wt, c: False)
+    assert problems == ["scenario/LH-001: with the solution, ['pytest -q'] still fail"]
+
+
+def test_worktrees_are_cleaned_up(toy: Path) -> None:
+    bs.check_reproduction(toy, bs.build(toy, "main"), toy / "scenarios", fake_runner)
+    assert len(run(toy, "worktree", "list").splitlines()) == 1
+
+
+def test_run_command_uses_the_checked_out_code(tmp_path: Path) -> None:
+    (tmp_path / "src" / "probe").mkdir(parents=True)
+    (tmp_path / "src" / "probe" / "__init__.py").write_text("VALUE = 1\n")
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_probe.py").write_text(
+        "import probe\n\n\ndef test_value():\n    assert probe.VALUE == 1\n"
+    )
+    assert bs.run_command(tmp_path, "pytest -q") is True
+    (tmp_path / "src" / "probe" / "__init__.py").write_text("VALUE = 2\n")
+    assert bs.run_command(tmp_path, "pytest -q") is False
