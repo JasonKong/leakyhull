@@ -1,0 +1,13 @@
+diff --git a/src/shop/inventory.py b/src/shop/inventory.py
+index 4a3d8de..a2f8161 100644
+--- a/src/shop/inventory.py
++++ b/src/shop/inventory.py
+@@ -40,7 +40,7 @@ def signed_delta(reason: str, quantity: int) -> int:
+             raise ValueError(f"{reason} needs a positive quantity")
+         return quantity
+     if reason == "damage":
+-        if quantity == 0:
++        if quantity <= 0:
+             raise ValueError("damage needs a positive quantity")
+         return -quantity
+     if reason == "correction":

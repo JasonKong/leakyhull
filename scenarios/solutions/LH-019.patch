@@ -1,0 +1,13 @@
+diff --git a/src/shop/orders.py b/src/shop/orders.py
+index b3ce47e..047e845 100644
+--- a/src/shop/orders.py
++++ b/src/shop/orders.py
+@@ -79,7 +79,7 @@ def list_orders(
+         conditions.append(orders.c.status == status)
+     if since is not None:
+         conditions.append(orders.c.created_at >= since)
+-    total = conn.execute(select(func.count()).select_from(orders)).scalar_one()
++    total = conn.execute(select(func.count()).select_from(orders).where(*conditions)).scalar_one()
+     rows = conn.execute(
+         select(orders)
+         .where(*conditions)
