@@ -33,6 +33,14 @@ except ImportError:  # pragma: no cover
 REPO = vs.REPO
 IDENTITY = {"name": "leakyhull scenarios", "email": "scenarios@leakyhull.invalid"}
 LOCK_PATH = Path("var") / "scenarios.lock.json"
+# What main carries and no scenario branch may: the catalogue, and the tooling that builds it,
+# whose source names the manifest keys that the leak check treats as ground truth (07 EV-GT-8).
+TOOLING = (
+    "tools/build_scenarios.py",
+    "tools/validate_scenarios.py",
+    ".github/workflows/scenarios.yml",
+)
+STRIPPED = ("scenarios", *TOOLING)
 
 
 class BuildError(RuntimeError):
@@ -123,7 +131,7 @@ def build(repo: Path, ref: str, only: list[str] | None = None) -> Build:
 
         index = {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
         git(repo, "read-tree", main, env=index)
-        git(repo, "rm", "-r", "--cached", "--quiet", "--ignore-unmatch", "scenarios", env=index)
+        git(repo, "rm", "-r", "--cached", "--quiet", "--ignore-unmatch", "--", *STRIPPED, env=index)
         baseline_tree = git(repo, "write-tree", env=index)
         base = git(
             repo,
@@ -140,8 +148,8 @@ def build(repo: Path, ref: str, only: list[str] | None = None) -> Build:
             patch = scenarios / "patches" / f"{m.id}.patch"
             if patch.read_text(encoding="utf-8").strip():
                 git(repo, "apply", "--cached", "--whitespace=error", str(patch), env=index)
-            if git(repo, "ls-files", "--", "scenarios", env=index):
-                raise BuildError(f"{m.id}: the patch adds files under scenarios/")
+            if git(repo, "ls-files", "--", *STRIPPED, env=index):
+                raise BuildError(f"{m.id}: the patch adds files under scenarios/ or the tooling")
             tree = git(repo, "write-tree", env=index)
             message = str(m.data["inject"]["commit_message"])
             result.scenarios[m.id] = git(
@@ -182,6 +190,8 @@ def check_isolation(repo: Path, built: Build, scenarios: Path) -> list[str]:
     for name, sha in built.refs().items():
         if git(repo, "log", "--format=%H", sha, "--", "scenarios"):
             problems.append(f"{name}: history contains scenarios/")
+        if git(repo, "log", "--format=%H", sha, "--", *TOOLING):
+            problems.append(f"{name}: history contains the scenario tooling")
         root_commits = git(repo, "rev-list", "--max-parents=0", sha).splitlines()
         if root_commits != [built.base]:
             problems.append(f"{name}: history does not start at the orphan baseline")
@@ -200,7 +210,7 @@ def check_isolation(repo: Path, built: Build, scenarios: Path) -> list[str]:
 
 
 def check_patch_hygiene(repo: Path, built: Build, scenarios: Path) -> list[str]:
-    """Patches use LF endings, carry no binary and touch nothing under ``scenarios/``."""
+    """Patches use LF endings, carry no binary and touch neither ``scenarios/`` nor the tooling."""
     del repo, built
     problems: list[str] = []
     for m in vs.active_manifests(scenarios):
@@ -222,6 +232,8 @@ def check_patch_hygiene(repo: Path, built: Build, scenarios: Path) -> list[str]:
                 for ln in headers
             ):
                 problems.append(f"{where}: touches scenarios/")
+            if any(ln[4:].removeprefix("a/").removeprefix("b/") in TOOLING for ln in headers):
+                problems.append(f"{where}: touches the scenario tooling")
     return problems
 
 

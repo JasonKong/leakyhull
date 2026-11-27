@@ -134,6 +134,29 @@ def test_builds_an_orphan_baseline_without_scenarios(toy: Path) -> None:
     )
 
 
+def test_the_baseline_leaves_out_the_scenario_tooling(toy: Path) -> None:
+    for path in (*bs.TOOLING, "tools/__init__.py"):
+        write(toy / path, "# tooling\n")
+    run(toy, "add", "-A")
+    run(toy, "commit", "--quiet", "-m", "tooling")
+    built = bs.build(toy, "main")
+    for sha in (built.base, *built.scenarios.values()):
+        files = tree_files(toy, sha)
+        assert "tools/__init__.py" in files
+        assert not set(bs.TOOLING) & set(files)
+    assert bs.check_isolation(toy, built, toy / "scenarios") == []
+
+
+def test_isolation_flags_tooling_in_history(toy: Path) -> None:
+    write(toy / "tools" / "build_scenarios.py", "# builder\n")
+    run(toy, "add", "-A")
+    run(toy, "commit", "--quiet", "-m", "tooling")
+    built = bs.build(toy, "main")
+    built.scenarios["LH-001"] = run(toy, "rev-parse", "main")
+    problems = bs.check_isolation(toy, built, toy / "scenarios")
+    assert "scenario/LH-001: history contains the scenario tooling" in problems
+
+
 def test_each_scenario_is_one_commit_on_the_baseline(toy: Path) -> None:
     built = bs.build(toy, "main")
     assert set(built.scenarios) == {"LH-001", "LH-002", "LH-003"}
@@ -236,6 +259,14 @@ def test_hygiene_flags_crlf_binary_and_scenario_paths(toy: Path) -> None:
     assert "patches/LH-001.patch: has CR line endings" in problems
     assert "solutions/LH-003.patch: contains a binary change" in problems
     assert "solutions/LH-003.patch: touches scenarios/" in problems
+
+
+def test_hygiene_flags_patches_to_the_tooling(toy: Path) -> None:
+    (toy / "scenarios" / "patches" / "LH-001.patch").write_text(
+        "--- a/tools/validate_scenarios.py\n+++ b/tools/validate_scenarios.py\n"
+    )
+    problems = bs.check_patch_hygiene(toy, bs.Build(main="", base=""), toy / "scenarios")
+    assert "patches/LH-001.patch: touches the scenario tooling" in problems
 
 
 def test_isolation_flags_bad_history_and_messages(toy: Path) -> None:

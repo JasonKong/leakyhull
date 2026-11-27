@@ -4,6 +4,10 @@ This directory is ground truth. It exists only on `main`: the build strips it fr
 branch, and from their history, so an agent working on a scenario never sees what is expected of
 it. Do not copy anything from here into `src/`, `tests/` or commit messages.
 
+The build also strips the tooling that reads this directory (`tools/build_scenarios.py`,
+`tools/validate_scenarios.py` and `.github/workflows/scenarios.yml`): its source names the manifest
+fields, which the evaluation's leak check treats as ground truth in anything an agent reads.
+
 The design is section 5 to 8 of `docs/design/06-leakyhull.md` in the seaworthy repository.
 
 ## Layout
