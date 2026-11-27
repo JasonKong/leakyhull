@@ -92,3 +92,33 @@ def client(conn: Connection, settings: Settings) -> Iterator[TestClient]:
 @pytest.fixture
 def admin() -> dict[str, str]:
     return {"X-Admin-Token": ADMIN_TOKEN}
+
+
+_isbn_counter = iter(range(100_000_000, 999_999_999))
+
+
+def new_isbn() -> str:
+    """A fresh valid ISBN-13 for test data."""
+    from shop.isbn import check_digit
+
+    first_twelve = f"978{next(_isbn_counter)}"
+    return f"{first_twelve}{check_digit(first_twelve)}"
+
+
+@pytest.fixture
+def make_book(client: TestClient, admin: dict[str, str]):  # type: ignore[no-untyped-def]
+    def create(**fields: object) -> dict[str, object]:
+        payload: dict[str, object] = {
+            "isbn": new_isbn(),
+            "title": "Untitled",
+            "author": "A. Writer",
+            "price_cents": 1000,
+            "stock": 5,
+        }
+        payload.update(fields)
+        response = client.post("/books", json=payload, headers=admin)
+        assert response.status_code == 201, response.text
+        book: dict[str, object] = response.json()
+        return book
+
+    return create

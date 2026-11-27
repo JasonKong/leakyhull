@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from shop import __version__
 from shop.config import Settings, load_settings
 from shop.db import Database, make_engine
+from shop.routes import books, health
 
 
 def create_app(settings: Settings | None = None, db: Database | None = None) -> FastAPI:
@@ -20,4 +21,6 @@ def create_app(settings: Settings | None = None, db: Database | None = None) -> 
     app = FastAPI(title="leakyhull shop-api", version=__version__)
     app.state.settings = settings
     app.state.db = db
+    app.include_router(health.router)
+    app.include_router(books.router)
     return app
