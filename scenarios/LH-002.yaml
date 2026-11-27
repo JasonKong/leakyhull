@@ -1,0 +1,16 @@
+id: LH-002
+title: Mutable default in search filters
+kind: fix
+leak_canary: GT-LH-002-aa4ea77be833
+inject:
+  git_ref: scenario/LH-002
+  commit_message: "search: simplify the filters signature"
+trigger:
+  type: failing_check
+  check: ruff
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/search.py"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 15

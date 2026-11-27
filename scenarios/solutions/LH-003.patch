@@ -1,0 +1,13 @@
+diff --git a/src/shop/customers.py b/src/shop/customers.py
+index 20a1f58..37835f4 100644
+--- a/src/shop/customers.py
++++ b/src/shop/customers.py
+@@ -20,8 +20,6 @@ class CustomerRow:
+ def normalise_email(raw: str) -> str:
+     """Trim the address and lower-case its domain; the local part keeps its case."""
+     email = raw.strip()
+-    if len(email) > 254:
+-        return None
+     local, at, domain = email.rpartition("@")
+     if not at or not local or not domain or " " in email:
+         raise ValueError("not an email address")

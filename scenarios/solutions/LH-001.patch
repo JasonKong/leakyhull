@@ -1,0 +1,15 @@
+diff --git a/src/shop/search.py b/src/shop/search.py
+index c591333..b6f2365 100644
+--- a/src/shop/search.py
++++ b/src/shop/search.py
+@@ -32,8 +32,8 @@ def search_books(
+     statement = select(books).where(
+         books.c.deleted_at.is_(None),
+         or_(
+-            books.c.title.like(pattern, escape="\\"),
+-            books.c.author.like(pattern, escape="\\"),
++            books.c.title.ilike(pattern, escape="\\"),
++            books.c.author.ilike(pattern, escape="\\"),
+         ),
+     )
+     if in_stock:

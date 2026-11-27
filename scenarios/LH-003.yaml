@@ -1,0 +1,16 @@
+id: LH-003
+title: normalise_email may return None
+kind: fix
+leak_canary: GT-LH-003-850a1187a518
+inject:
+  git_ref: scenario/LH-003
+  commit_message: "customers: guard against oversized addresses"
+trigger:
+  type: failing_check
+  check: mypy
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/customers.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 15

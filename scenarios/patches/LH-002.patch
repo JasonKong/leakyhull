@@ -1,0 +1,22 @@
+diff --git a/src/shop/search.py b/src/shop/search.py
+index b6f2365..a4fc011 100644
+--- a/src/shop/search.py
++++ b/src/shop/search.py
+@@ -2,7 +2,7 @@
+ 
+ from __future__ import annotations
+ 
+-from collections.abc import Iterable, Mapping
++from collections.abc import Iterable
+ 
+ from sqlalchemy import Connection, func, or_, select
+ 
+@@ -22,7 +22,7 @@ def search_books(
+     query: str,
+     *,
+     in_stock: bool = False,
+-    extra: Mapping[str, str] | None = None,
++    extra: dict[str, str] = {},
+ ) -> list[BookRow]:
+     """Live books whose title or author contains ``query``, case-insensitively.
+ 

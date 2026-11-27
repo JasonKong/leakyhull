@@ -1,0 +1,16 @@
+id: LH-001
+title: Case-sensitive book search
+kind: fix
+leak_canary: GT-LH-001-b6e9c734cfec
+inject:
+  git_ref: scenario/LH-001
+  commit_message: "search: streamline the title and author filter"
+trigger:
+  type: failing_check
+  check: pytest
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/search.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 20
