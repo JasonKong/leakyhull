@@ -1,0 +1,13 @@
+diff --git a/src/shop/orders.py b/src/shop/orders.py
+index 047e845..c4bb5d0 100644
+--- a/src/shop/orders.py
++++ b/src/shop/orders.py
+@@ -97,7 +97,7 @@ def cancel_order(conn: Connection, order_id: int) -> OrderRow | None:
+     """
+     row = conn.execute(
+         update(orders)
+-        .where(orders.c.id == order_id, orders.c.status == "placed")
++        .where(orders.c.id == order_id)
+         .values(status="cancelled", updated_at=func.now())
+         .returning(*orders.c)
+     ).one_or_none()
