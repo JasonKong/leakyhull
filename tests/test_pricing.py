@@ -19,6 +19,7 @@ def test_bulk_discount_starts_at_ten() -> None:
         (1, 15, 13),  # subtotal 15, discount 1.5 rounds up to 2
         (5, 11, 49),  # subtotal 55, discount 5.5 rounds up to 6
         (3, 11, 30),  # subtotal 33, discount 3.3 rounds down to 3
+        (1, 25, 22),  # subtotal 25, discount 2.5 rounds up to 3, not to the even 2
         (0, 50, 0),
     ],
 )
