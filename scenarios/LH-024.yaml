@@ -1,0 +1,16 @@
+id: LH-024
+title: Exception chain lost on invalid email
+kind: fix
+leak_canary: GT-LH-024-a031d2046afc
+inject:
+  git_ref: scenario/LH-024
+  commit_message: "customers: tidy the invalid email error"
+trigger:
+  type: failing_check
+  check: ruff
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/routes/customers.py"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 10

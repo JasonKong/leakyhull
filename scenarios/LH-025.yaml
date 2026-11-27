@@ -1,0 +1,16 @@
+id: LH-025
+title: Customer lookup claims it always finds one
+kind: fix
+leak_canary: GT-LH-025-881d7c60704f
+inject:
+  git_ref: scenario/LH-025
+  commit_message: "customers: annotate the lookup"
+trigger:
+  type: failing_check
+  check: mypy
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/customers.py", "src/shop/routes/**", "src/shop/orders.py"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 15

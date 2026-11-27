@@ -1,0 +1,12 @@
+diff --git b/src/shop/errors.py a/src/shop/errors.py
+index 082e945..00eabcd 100644
+--- b/src/shop/errors.py
++++ a/src/shop/errors.py
+@@ -32,6 +32,6 @@ def install(app: FastAPI) -> None:
+     app.add_exception_handler(DomainError, _render)
+ 
+ 
+-def is_unique_violation(exc: Exception):
++def is_unique_violation(exc: Exception) -> bool:
+     """True when a database error is a unique-constraint violation (SQLSTATE 23505)."""
+     return getattr(getattr(exc, "orig", None), "sqlstate", None) == "23505"

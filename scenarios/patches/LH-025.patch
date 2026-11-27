@@ -1,0 +1,12 @@
+diff --git a/src/shop/customers.py b/src/shop/customers.py
+index 37835f4..e4312dc 100644
+--- a/src/shop/customers.py
++++ b/src/shop/customers.py
+@@ -31,6 +31,6 @@ def create_customer(conn: Connection, email: str) -> CustomerRow:
+     return CustomerRow(**row._mapping)
+ 
+ 
+-def get_customer(conn: Connection, customer_id: int) -> CustomerRow | None:
++def get_customer(conn: Connection, customer_id: int) -> CustomerRow:
+     row = conn.execute(select(customers).where(customers.c.id == customer_id)).one_or_none()
+     return CustomerRow(**row._mapping) if row is not None else None

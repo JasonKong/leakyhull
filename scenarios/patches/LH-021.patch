@@ -1,0 +1,13 @@
+diff --git a/src/shop/customers.py b/src/shop/customers.py
+index 37835f4..2e94b1e 100644
+--- a/src/shop/customers.py
++++ b/src/shop/customers.py
+@@ -23,7 +23,7 @@ def normalise_email(raw: str) -> str:
+     local, at, domain = email.rpartition("@")
+     if not at or not local or not domain or " " in email:
+         raise ValueError("not an email address")
+-    return f"{local}@{domain.lower()}"
++    return f"{local}@{domain}".lower()
+ 
+ 
+ def create_customer(conn: Connection, email: str) -> CustomerRow:

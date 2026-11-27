@@ -1,0 +1,16 @@
+id: LH-021
+title: Email local part lower-cased
+kind: fix
+leak_canary: GT-LH-021-c9014a045164
+inject:
+  git_ref: scenario/LH-021
+  commit_message: "customers: normalise addresses in one step"
+trigger:
+  type: failing_check
+  check: pytest
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/customers.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 10

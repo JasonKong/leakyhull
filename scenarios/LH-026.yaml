@@ -1,0 +1,16 @@
+id: LH-026
+title: Unique-violation helper loses its annotation
+kind: fix
+leak_canary: GT-LH-026-86a2fcc49ca8
+inject:
+  git_ref: scenario/LH-026
+  commit_message: "errors: simplify the unique-violation helper"
+trigger:
+  type: failing_check
+  check: mypy
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/errors.py"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 10

@@ -1,0 +1,13 @@
+diff --git b/src/shop/inventory.py a/src/shop/inventory.py
+index aafa09a..a2f8161 100644
+--- b/src/shop/inventory.py
++++ a/src/shop/inventory.py
+@@ -116,7 +116,7 @@ def list_adjustments(
+     rows = conn.execute(
+         select(stock_adjustments)
+         .where(mine)
+-        .order_by(stock_adjustments.c.created_at, stock_adjustments.c.id)
++        .order_by(stock_adjustments.c.created_at.desc(), stock_adjustments.c.id.desc())
+         .limit(page_size)
+         .offset(start)
+     )

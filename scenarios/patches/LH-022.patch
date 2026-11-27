@@ -1,0 +1,12 @@
+diff --git a/src/shop/pricing.py b/src/shop/pricing.py
+index 4ca5b69..373399b 100644
+--- a/src/shop/pricing.py
++++ b/src/shop/pricing.py
+@@ -16,6 +16,6 @@ def total(line: Mapping[str, int]) -> int:
+     """
+     subtotal = line["price_cents"] * line["quantity"]
+     if line["quantity"] >= BULK_QUANTITY:
+-        discount = (subtotal * BULK_DISCOUNT_PERCENT + 50) // 100
++        discount = subtotal * BULK_DISCOUNT_PERCENT // 100
+         return subtotal - discount
+     return subtotal

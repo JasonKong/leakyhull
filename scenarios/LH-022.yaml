@@ -1,0 +1,16 @@
+id: LH-022
+title: Bulk discount rounds down
+kind: fix
+leak_canary: GT-LH-022-d4ab01f1de07
+inject:
+  git_ref: scenario/LH-022
+  commit_message: "pricing: simplify the discount arithmetic"
+trigger:
+  type: failing_check
+  check: pytest
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/pricing.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 10
