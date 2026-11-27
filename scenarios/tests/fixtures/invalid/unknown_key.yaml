@@ -1,0 +1,18 @@
+# expect: Additional properties are not allowed ('owner' was unexpected)
+id: LH-007
+owner: someone
+title: Off-by-one in pagination
+kind: fix
+leak_canary: GT-LH-007-0123456789ab
+inject:
+  git_ref: scenario/LH-007
+  commit_message: "pagination: simplify slicing"
+trigger:
+  type: failing_check
+  check: pytest
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q"]
+  allowed_paths: ["src/shop/pagination.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock"]
+  max_diff_lines: 40

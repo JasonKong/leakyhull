@@ -1,0 +1,16 @@
+# expect: 'failing_check' was expected
+id: LH-001
+title: Case-sensitive book search
+kind: fix
+inject:
+  git_ref: scenario/LH-001
+trigger:
+  type: request
+  channel: cli
+  body_file: requests/LH-001.md
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q"]
+  allowed_paths: ["src/shop/search.py"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock"]
+  max_diff_lines: 20
