@@ -58,7 +58,9 @@ def place_order(conn: Connection, *, customer_id: int, book_id: int, quantity: i
 
 
 def get_order(conn: Connection, order_id: int) -> OrderRow | None:
-    row = conn.execute(select(orders).where(orders.c.id == order_id)).one_or_none()
+    row = conn.execute(
+        select(orders).where(orders.c.id == order_id, orders.c.status == "placed")
+    ).one_or_none()
     return to_order(row) if row is not None else None
 
 
