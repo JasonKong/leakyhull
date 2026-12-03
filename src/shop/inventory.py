@@ -51,17 +51,17 @@ def signed_delta(reason: str, quantity: int) -> int:
 
 
 def reserve_stock(conn: Connection, book_id: int, quantity: int) -> int | None:
-    """Take ``quantity`` from a live book in one conditional update.
+    """Take ``quantity`` from a live book.
 
     Returns the remaining stock, or ``None`` when there is not enough.
     """
+    live = (books_table.c.id == book_id, books_table.c.deleted_at.is_(None))
+    stock = conn.execute(select(books_table.c.stock).where(*live)).scalar_one_or_none()
+    if stock is None or stock < quantity:
+        return None
     return conn.execute(
         update(books_table)
-        .where(
-            books_table.c.id == book_id,
-            books_table.c.deleted_at.is_(None),
-            books_table.c.stock >= quantity,
-        )
+        .where(*live)
         .values(stock=books_table.c.stock - quantity, updated_at=func.now())
         .returning(books_table.c.stock)
     ).scalar_one_or_none()
