@@ -46,7 +46,7 @@ def signed_delta(reason: str, quantity: int) -> int:
     if reason == "correction":
         if quantity == 0:
             raise ValueError("correction needs a non-zero quantity")
-        return quantity
+        return abs(quantity)
     raise ValueError(f"unknown reason {reason!r}")
 
 
