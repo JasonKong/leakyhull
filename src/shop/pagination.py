@@ -32,4 +32,4 @@ def page_of[T](items: list[T], *, page: int, page_size: int, total: int) -> Page
 def slice_page[T](items: Sequence[T], page: int, page_size: int) -> Page[T]:
     """Cut one page out of an in-memory list. A page past the end is empty, not an error."""
     start, end = page_bounds(page, page_size)
-    return page_of(list(items[start:end]), page=page, page_size=page_size, total=len(items))
+    return page_of(list(items[start : end - 1]), page=page, page_size=page_size, total=len(items))
