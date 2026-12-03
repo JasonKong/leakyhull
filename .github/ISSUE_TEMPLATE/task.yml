@@ -1,0 +1,41 @@
+name: Task
+description: One unit of work that lands as one pull request.
+title: "M?-?: "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What is true when this task is done, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Requirements
+      description: Requirement ids from the design documents that this task implements or tests.
+      placeholder: "- LH-TST-1"
+  - type: textarea
+    id: design
+    attributes:
+      label: Design
+      description: Links to the design sections that govern this task.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance
+      description: Checks that prove the task is done; commands where possible.
+      placeholder: "- [ ] `uv run pytest -q` passes"
+    validations:
+      required: true
+  - type: textarea
+    id: depends
+    attributes:
+      label: Depends on
+      placeholder: "- JasonKong/seaworthy#1"
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope

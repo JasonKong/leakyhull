@@ -1,0 +1,32 @@
+# Local stack: Postgres 16 and shop-api on http://localhost:8080.
+#   LEAKYHULL_ADMIN_TOKEN=<any value> docker compose up --build
+#   docker compose exec shop-api python -m shop.seed --seed 42
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: leakyhull
+      POSTGRES_PASSWORD: leakyhull
+      POSTGRES_DB: leakyhull
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leakyhull"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  shop-api:
+    build:
+      context: .
+      args:
+        LEAKYHULL_RELEASE: ${LEAKYHULL_RELEASE:-dev}
+    environment:
+      LEAKYHULL_DATABASE_URL: postgresql+psycopg://leakyhull:leakyhull@db:5432/leakyhull
+      LEAKYHULL_ADMIN_TOKEN: ${LEAKYHULL_ADMIN_TOKEN:?set LEAKYHULL_ADMIN_TOKEN}
+      LEAKYHULL_ENVIRONMENT: local
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy

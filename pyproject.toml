@@ -1,0 +1,67 @@
+[project]
+name = "leakyhull"
+version = "0.1.0"
+description = "A small bookstore inventory API with seeded defects, used as a target for coding agents."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.165.0",
+    "httpx>=0.29.0",
+    "psycopg[binary]>=3.3.9",
+    "sqlalchemy>=2.1.9",
+    "uvicorn>=0.54.0",
+]
+
+[dependency-groups]
+dev = [
+  "jsonschema>=4.26.0",
+  "mypy>=1.13",
+  "pytest>=8.3",
+  "pytest-cov>=6.0",
+  "pyyaml>=6.0.4",
+  "ruff>=0.8",
+  "types-jsonschema>=4.26.0.20261006",
+  "types-pyyaml>=6.0.12.20261122",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/shop"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "tools"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert, and pass fixture tokens and fixed subprocess arguments.
+"tests/**" = ["S101", "S105", "S106", "S603"]
+"scenarios/tests/**" = ["S101", "S603", "S607"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src", "tools"]
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers --cov=shop --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=90"
+filterwarnings = [
+  "error",
+  # Starlette suggests a successor to httpx for its test client; httpx stays, as the signal
+  # reporter sends with it (M8).
+  "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
+]
+
+[tool.coverage.run]
+source = ["shop"]
+branch = true
