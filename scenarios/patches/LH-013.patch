@@ -1,0 +1,60 @@
+diff --git a/src/shop/orders.py b/src/shop/orders.py
+index 047e845..c4362fd 100644
+--- a/src/shop/orders.py
++++ b/src/shop/orders.py
+@@ -57,6 +57,14 @@ def place_order(conn: Connection, *, customer_id: int, book_id: int, quantity: i
+     return to_order(row)
+ 
+ 
++def order_total(order: OrderRow, book: books.BookRow) -> int:
++    """Price an order's line from its book's catalogue row."""
++    line = {"quantity": order.quantity}
++    if book.deleted_at is None:
++        line["price_cents"] = order.unit_price_cents
++    return pricing.total(line)
++
++
+ def get_order(conn: Connection, order_id: int) -> OrderRow | None:
+     row = conn.execute(select(orders).where(orders.c.id == order_id)).one_or_none()
+     return to_order(row) if row is not None else None
+diff --git a/src/shop/routes/orders.py b/src/shop/routes/orders.py
+index ec55a49..ce77862 100644
+--- a/src/shop/routes/orders.py
++++ b/src/shop/routes/orders.py
+@@ -92,7 +92,11 @@ def get_order(order_id: int, db: DbDep) -> dict[str, Any]:
+         book = books.get_book(conn, order.book_id, include_deleted=True)
+     if book is None:  # pragma: no cover - orders.book_id is a foreign key to books
+         raise RuntimeError(f"order {order_id} references a missing book")
+-    return {**order_out(order), "book": {"id": book.id, "title": book.title}}
++    return {
++        **order_out(order),
++        "total_cents": orders.order_total(order, book),
++        "book": {"id": book.id, "title": book.title},
++    }
+ 
+ 
+ @router.post("/orders/{order_id}/cancel")
+diff --git a/tests/test_api_orders.py b/tests/test_api_orders.py
+index 03f16a2..f31b633 100644
+--- a/tests/test_api_orders.py
++++ b/tests/test_api_orders.py
+@@ -80,13 +80,14 @@ def test_get_includes_the_book(client: TestClient, make_book: Make, make_custome
+     assert body["total_cents"] == order["total_cents"]
+ 
+ 
+-def test_get_works_after_the_book_is_deleted(
++def test_orders_stay_listed_after_the_book_is_deleted(
+     client: TestClient, admin: dict[str, str], make_book: Make, make_customer: Make
+ ) -> None:
+-    book = make_book(title="Withdrawn")
+-    order = place(client, make_customer(), book, 1).json()
+-    client.delete(f"/books/{book['id']}", headers=admin)
+-    assert client.get(f"/orders/{order['id']}").json()["book"]["title"] == "Withdrawn"
++    customer = make_customer()
++    order = place(client, customer, make_book(title="Withdrawn"), 1).json()
++    client.delete(f"/books/{order['book_id']}", headers=admin)
++    listed = client.get("/orders", params={"customer_id": customer["id"]}).json()
++    assert [o["id"] for o in listed["items"]] == [order["id"]]
+ 
+ 
+ def test_cancelled_orders_can_still_be_read(

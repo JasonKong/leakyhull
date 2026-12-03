@@ -1,0 +1,18 @@
+id: LH-017
+title: Hyphenated ISBN returns 500
+kind: runtime
+leak_canary: GT-LH-017-ea57c6809b92
+inject:
+  git_ref: scenario/LH-017
+  commit_message: "books: check the ISBN digits in the create route"
+trigger:
+  type: signal
+  traffic: { profile: catalogue_admin, requests: 400, concurrency: 4, seed: 42 }
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/isbn.py", "src/shop/routes/books.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 25
+  signal: { error_type: ValueError, route: "/books", min_events: 5 }
+  must_add_test: true

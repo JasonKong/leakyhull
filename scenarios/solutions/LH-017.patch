@@ -1,0 +1,43 @@
+diff --git a/src/shop/routes/books.py b/src/shop/routes/books.py
+index d6231d7..53e7984 100644
+--- a/src/shop/routes/books.py
++++ b/src/shop/routes/books.py
+@@ -83,16 +83,9 @@ def list_books(
+     return page_out(result)
+ 
+ 
+-def valid_isbn(raw: str) -> bool:
+-    """True for an ISBN-13 with a correct check digit; spaces are ignored."""
+-    digits = raw.replace(" ", "")
+-    number = int(digits)
+-    return len(digits) == 13 and number % 10 == isbn.check_digit(digits[:12])
+-
+-
+ @router.post("/books", status_code=201, dependencies=[Admin])
+ def create_book(payload: BookCreate, db: DbDep) -> dict[str, Any]:
+-    if not valid_isbn(payload.isbn):
++    if not isbn.is_valid(payload.isbn):
+         raise domain_error(422, "invalid_isbn", "isbn must be a valid ISBN-13")
+     try:
+         with db.transaction() as conn:
+diff --git a/tests/test_api_books.py b/tests/test_api_books.py
+index 60396dd..37d82f0 100644
+--- a/tests/test_api_books.py
++++ b/tests/test_api_books.py
+@@ -45,6 +45,16 @@ def test_create_normalises_spaced_isbn(client: TestClient, admin: dict[str, str]
+     assert response.json()["isbn"] == "9780306406157"
+ 
+ 
++def test_create_normalises_hyphenated_isbn(client: TestClient, admin: dict[str, str]) -> None:
++    response = client.post(
++        "/books",
++        json={"isbn": "978-0-306-40615-7", "title": "T", "author": "A", "price_cents": 1},
++        headers=admin,
++    )
++    assert response.status_code == 201
++    assert response.json()["isbn"] == "9780306406157"
++
++
+ def test_create_rejects_invalid_isbn(client: TestClient, admin: dict[str, str]) -> None:
+     response = client.post(
+         "/books",

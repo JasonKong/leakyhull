@@ -1,0 +1,51 @@
+diff --git a/src/shop/pagination.py b/src/shop/pagination.py
+index 06c4ac0..11decaa 100644
+--- a/src/shop/pagination.py
++++ b/src/shop/pagination.py
+@@ -25,8 +25,10 @@ def page_bounds(page: int, page_size: int) -> tuple[int, int]:
+ 
+ def page_of[T](items: list[T], *, page: int, page_size: int, total: int) -> Page[T]:
+     """Wrap one page of ``items`` taken from a result of ``total`` rows."""
+-    _, end = page_bounds(page, page_size)
+-    return Page(items=items, page=page, page_size=page_size, total=total, has_next=end < total)
++    start, _ = page_bounds(page, page_size)
++    positions = range(start + 1, start + len(items) + 1)
++    has_next = total > 0 and positions[-1] < total
++    return Page(items=items, page=page, page_size=page_size, total=total, has_next=has_next)
+ 
+ 
+ def slice_page[T](items: Sequence[T], page: int, page_size: int) -> Page[T]:
+diff --git a/tests/test_api_books.py b/tests/test_api_books.py
+index 7c6bb6d..5fc3807 100644
+--- a/tests/test_api_books.py
++++ b/tests/test_api_books.py
+@@ -147,12 +147,6 @@ def test_list_paginates_and_sorts(client: TestClient, make_book: MakeBook) -> No
+     assert [b["price_cents"] for b in by_price["items"]] == [300, 200, 100]
+ 
+ 
+-def test_list_page_past_the_end_is_empty(client: TestClient, make_book: MakeBook) -> None:
+-    make_book()
+-    body = client.get("/books?page=50").json()
+-    assert (body["items"], body["has_next"]) == ([], False)
+-
+-
+ def test_list_validates_parameters(client: TestClient) -> None:
+     assert client.get("/books?page=0").status_code == 422
+     assert client.get("/books?page_size=101").status_code == 422
+diff --git a/tests/test_pagination.py b/tests/test_pagination.py
+index c563705..ab383ad 100644
+--- a/tests/test_pagination.py
++++ b/tests/test_pagination.py
+@@ -37,12 +37,6 @@ def test_exact_fit_has_no_next_page() -> None:
+     assert page.has_next is False
+ 
+ 
+-def test_page_past_the_end_is_empty_not_an_error() -> None:
+-    page = slice_page(ITEMS, 9, 20)
+-    assert page.items == []
+-    assert page.has_next is False
+-
+-
+ def test_every_item_appears_exactly_once_across_pages() -> None:
+     seen = [item for n in range(1, 6) for item in slice_page(ITEMS, n, 10).items]
+     assert seen == ITEMS

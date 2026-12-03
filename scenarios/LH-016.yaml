@@ -1,0 +1,18 @@
+id: LH-016
+title: Next-page flag past the end
+kind: runtime
+leak_canary: GT-LH-016-5ee451af7ab2
+inject:
+  git_ref: scenario/LH-016
+  commit_message: "pagination: count positions from the page items"
+trigger:
+  type: signal
+  traffic: { profile: browse, requests: 400, concurrency: 4, seed: 42 }
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/pagination.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 20
+  signal: { error_type: IndexError, route: "/books", min_events: 5 }
+  must_add_test: true

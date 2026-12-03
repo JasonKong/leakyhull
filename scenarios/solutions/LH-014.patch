@@ -1,0 +1,32 @@
+diff --git a/src/shop/search.py b/src/shop/search.py
+index 221db47..b6f2365 100644
+--- a/src/shop/search.py
++++ b/src/shop/search.py
+@@ -68,6 +68,8 @@ def rank(rows: Iterable[BookRow], query: str) -> list[BookRow]:
+     return [book for _, book in matched]
+ 
+ 
+-def average_cents(prices: list[int]) -> int:
+-    """Mean price rounded half-up to a whole cent."""
++def average_cents(prices: list[int]) -> int | None:
++    """Mean price rounded half-up to a whole cent, or ``None`` when nothing matched."""
++    if not prices:
++        return None
+     return (2 * sum(prices) + len(prices)) // (2 * len(prices))
+diff --git a/tests/test_api_search.py b/tests/test_api_search.py
+index c6be251..ce735a1 100644
+--- a/tests/test_api_search.py
++++ b/tests/test_api_search.py
+@@ -53,6 +53,12 @@ def test_stats(client: TestClient) -> None:
+     assert (body["count"], body["avg_price_cents"]) == (3, 1200)
+ 
+ 
++@pytest.mark.usefixtures("shelf")
++def test_stats_of_an_empty_search(client: TestClient) -> None:
++    none = client.get("/books/search", params={"q": "zzzz-no-match", "stats": "true"}).json()
++    assert (none["items"], none["count"], none["avg_price_cents"]) == ([], 0, None)
++
++
+ @pytest.mark.usefixtures("shelf")
+ def test_no_stats_keys_unless_asked(client: TestClient) -> None:
+     body = client.get("/books/search", params={"q": "night"}).json()

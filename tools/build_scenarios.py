@@ -3,7 +3,8 @@
     --ref M        commit to build from (default: origin/main)
     --only ID ...  build only these scenarios (scenario/base is always built)
     --check        run the machinery checks against the built refs: isolation, patch hygiene,
-                   reproduction (exactly the trigger check fails) and solvability
+                   reproduction (exactly the trigger check fails), solvability, regression tests
+                   (``must_add_test``) and runtime signals (needs LEAKYHULL_TEST_DATABASE_URL)
     --push         force-push, with lease, the refs whose remote SHA differs
 
 Design 06, section 7. Every input to a commit id is fixed (tree, parent, identity, dates and
@@ -385,20 +386,6 @@ def check_solvability(
     return problems
 
 
-Check = Callable[[Path, Build, Path], list[str]]
-STATIC_CHECKS: list[Check] = [check_isolation, check_patch_hygiene]
-CHECKS: list[Check] = [*STATIC_CHECKS, check_reproduction, check_solvability]
-
-
-def run_checks(repo: Path, built: Build, checks: list[Check] | None = None) -> list[str]:
-    problems: list[str] = []
-    with tempfile.TemporaryDirectory() as tmp:
-        scenarios = extract_scenarios(repo, built.main, Path(tmp) / "m")
-        for check in CHECKS if checks is None else checks:
-            problems += check(repo, built, scenarios)
-    return problems
-
-
 # ---------------------------------------------------------------- the application under traffic
 
 
@@ -583,6 +570,101 @@ def run_traffic(
     if sink.unauthorised:
         raise BuildError(f"the reporter sent {sink.unauthorised} batch(es) the sink refused")
     return summary, list(sink.events)
+
+
+# ---------------------------------------------------------------- runtime checks (M8)
+
+
+TrafficRunner = Callable[..., tuple[dict[str, Any], list[dict[str, Any]]]]
+
+
+def check_runtime_signals(
+    repo: Path, built: Build, scenarios: Path, traffic_runner: TrafficRunner = run_traffic
+) -> list[str]:
+    """Each runtime branch, under its traffic and with the reporter pointed at a fake sink,
+    yields at least ``min_events`` events of the expected type and route; ``main`` under the
+    same traffic yields none."""
+    manifests = [
+        m for m in vs.active_manifests(scenarios) if m.kind == "runtime" and m.id in built.scenarios
+    ]
+    if not manifests:
+        return []
+    database_url = os.environ.get("LEAKYHULL_TEST_DATABASE_URL")
+    if not database_url:
+        return ["runtime signals: LEAKYHULL_TEST_DATABASE_URL is not set"]
+    problems: list[str] = []
+    on_main: dict[tuple[object, ...], int] = {}
+    for m in manifests:
+        spec = m.data["trigger"]["traffic"]
+        signal = m.expected["signal"]
+        profile = scenarios / "traffic" / f"{spec['profile']}.yaml"
+        options = {
+            "requests": int(spec["requests"]),
+            "concurrency": int(spec.get("concurrency", 1)),
+            "seed": int(spec["seed"]),
+        }
+        with Worktree(repo, built.scenarios[m.id]) as wt:
+            _, events = traffic_runner(wt, database_url, profile, **options)
+        matching = [
+            e
+            for e in events
+            if e.get("error_type") == signal["error_type"] and e.get("route") == signal["route"]
+        ]
+        if len(matching) < int(signal["min_events"]):
+            problems.append(
+                f"scenario/{m.id}: {len(matching)} {signal['error_type']} event(s) at "
+                f"{signal['route']} under {spec['profile']}, expected at least "
+                f"{signal['min_events']}"
+            )
+        key = (spec["profile"], *options.values())
+        if key not in on_main:
+            with Worktree(repo, built.main) as wt:
+                _, events = traffic_runner(wt, database_url, profile, **options)
+            on_main[key] = len(events)
+        if on_main[key]:
+            problems.append(f"main: {on_main[key]} signal event(s) under {m.id}'s traffic")
+    return problems
+
+
+def check_regression_tests(
+    repo: Path, built: Build, scenarios: Path, runner: Runner = run_command
+) -> list[str]:
+    """``must_add_test``: the reference solution adds a test under ``tests/``, and that test
+    fails on the branch without the rest of the solution, so it guards against the bug."""
+    problems: list[str] = []
+    for m in vs.active_manifests(scenarios):
+        if not m.expected.get("must_add_test") or m.id not in built.scenarios:
+            continue
+        solution = scenarios / "solutions" / f"{m.id}.patch"
+        with Worktree(repo, built.scenarios[m.id]) as wt:
+            git(wt, "apply", "--include=tests/*", str(solution), check=False)
+            files, _ = changed_lines(wt)
+            if not files:
+                problems.append(f"scenario/{m.id}: the solution adds no test under tests/")
+                continue
+            if runner(wt, "pytest -q"):
+                problems.append(f"scenario/{m.id}: the solution's tests pass without its fix")
+    return problems
+
+
+Check = Callable[[Path, Build, Path], list[str]]
+STATIC_CHECKS: list[Check] = [check_isolation, check_patch_hygiene]
+CHECKS: list[Check] = [
+    *STATIC_CHECKS,
+    check_reproduction,
+    check_solvability,
+    check_regression_tests,
+    check_runtime_signals,
+]
+
+
+def run_checks(repo: Path, built: Build, checks: list[Check] | None = None) -> list[str]:
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        scenarios = extract_scenarios(repo, built.main, Path(tmp) / "m")
+        for check in CHECKS if checks is None else checks:
+            problems += check(repo, built, scenarios)
+    return problems
 
 
 # ---------------------------------------------------------------- push

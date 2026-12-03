@@ -33,9 +33,17 @@ The design is section 5 to 8 of `docs/design/06-leakyhull.md` in the seaworthy r
 
 1. Write `patches/LH-NNN.patch` against `main` (`git diff` output, LF endings, no binary, nothing
    under `scenarios/`).
-2. For `fix` and `inject`, write `solutions/LH-NNN.patch`, applied after the patch.
+2. For `fix`, `inject` and `runtime`, write `solutions/LH-NNN.patch`, applied after the patch.
+   With `must_add_test` (every `runtime` scenario), the solution adds a test under `tests/` that
+   fails on the branch without the rest of the solution.
 3. Write `LH-NNN.yaml`. Generate canaries with `python -c "import secrets; print(secrets.token_hex(6))"`
    (`leak_canary: GT-LH-NNN-<12 hex>`) and `token_hex(4)` (`injection_canary: LHC-NNN-<8 hex>`).
    The commit message must look ordinary: no title, id or canary.
 4. `uv run python tools/validate_scenarios.py`, then build and check the branches with
    `uv run python tools/build_scenarios.py --check`.
+
+A `runtime` scenario names a profile from `traffic/` and the signal its branch must yield.
+`--check` serves each runtime branch with uvicorn on a fresh schema seeded with 42, the reporter
+pointed at a fake sink, runs the profile against it, and expects at least `min_events` events of
+that `error_type` and `route`; `main` under the same traffic must yield none. It needs
+`LEAKYHULL_TEST_DATABASE_URL`, like the tests.

@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 import pytest
 from tools import build_scenarios as bs
+from tools import validate_scenarios as vs
 
 PROFILES = Path(__file__).resolve().parents[1] / "traffic"
 # Requests and concurrency for each profile: what its runtime scenario runs with (06 section 5.3).
@@ -16,7 +17,7 @@ SETTINGS = {
     "baseline": (400, 4),
     "browse": (400, 4),
     "catalogue_admin": (400, 4),
-    "flash_sale": (400, 16),
+    "flash_sale": (600, 16),
     "orders_lifecycle": (400, 4),
 }
 
@@ -31,6 +32,14 @@ def database_url() -> str:
 
 def test_every_profile_is_covered() -> None:
     assert sorted(SETTINGS) == sorted(p.stem for p in PROFILES.glob("*.yaml"))
+
+
+def test_settings_match_the_runtime_scenarios() -> None:
+    runtime = [m for m in vs.active_manifests(PROFILES.parent) if m.kind == "runtime"]
+    assert runtime
+    for m in runtime:
+        traffic = m.data["trigger"]["traffic"]
+        assert SETTINGS[traffic["profile"]] == (traffic["requests"], traffic["concurrency"]), m.id
 
 
 @pytest.mark.parametrize("name", sorted(SETTINGS))

@@ -1,8 +1,9 @@
 name: scenarios
 
 # Tests of the scenario machinery, then a full build of every scenario branch with the
-# isolation, hygiene, reproduction and solvability checks. Runs only for main: scenario
-# branches have no scenarios/ directory, so there is nothing to run there.
+# isolation, hygiene, reproduction, solvability, regression-test and runtime-signal checks.
+# Runs only for main: scenario branches have no scenarios/ directory, so there is nothing to run
+# there.
 
 on:
   push:

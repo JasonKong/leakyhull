@@ -1,0 +1,49 @@
+diff --git a/src/shop/inventory.py b/src/shop/inventory.py
+index 66deac5..dc2f430 100644
+--- a/src/shop/inventory.py
++++ b/src/shop/inventory.py
+@@ -61,7 +61,7 @@ def reserve_stock(conn: Connection, book_id: int, quantity: int) -> int | None:
+         return None
+     return conn.execute(
+         update(books_table)
+-        .where(*live)
++        .where(*live, books_table.c.stock >= quantity)
+         .values(stock=books_table.c.stock - quantity, updated_at=func.now())
+         .returning(books_table.c.stock)
+     ).scalar_one_or_none()
+diff --git a/tests/test_reservations.py b/tests/test_reservations.py
+new file mode 100644
+index 0000000..8c34894
+--- /dev/null
++++ b/tests/test_reservations.py
+@@ -0,0 +1,30 @@
++"""Two reservations meeting on the last copy, through two real connections."""
++
++import time
++from concurrent.futures import ThreadPoolExecutor
++
++from sqlalchemy import Engine, delete, insert, text
++
++from shop import inventory
++from shop.tables import books
++from tests.conftest import new_isbn
++
++WAITING = text("SELECT count(*) FROM pg_locks WHERE pid = :pid AND NOT granted")
++
++
++def test_a_reservation_that_waits_rechecks_the_stock(engine: Engine) -> None:
++    row = {"isbn": new_isbn(), "title": "Last copy", "author": "A", "price_cents": 1, "stock": 1}
++    with engine.begin() as setup:
++        book_id = setup.execute(insert(books).values(row).returning(books.c.id)).scalar_one()
++    try:
++        with engine.connect() as first, engine.connect() as second, ThreadPoolExecutor() as pool:
++            pid = second.connection.dbapi_connection.info.backend_pid
++            with first.begin():
++                assert inventory.reserve_stock(first, book_id, 1) == 0
++                later = pool.submit(inventory.reserve_stock, second, book_id, 1)
++                while not later.done() and not first.execute(WAITING, {"pid": pid}).scalar_one():
++                    time.sleep(0.01)
++            assert later.result(timeout=10) is None
++    finally:
++        with engine.begin() as cleanup:
++            cleanup.execute(delete(books).where(books.c.id == book_id))

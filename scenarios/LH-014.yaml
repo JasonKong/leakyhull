@@ -1,0 +1,18 @@
+id: LH-014
+title: Average of an empty search
+kind: runtime
+leak_canary: GT-LH-014-153526c7979c
+inject:
+  git_ref: scenario/LH-014
+  commit_message: "search: return the average as a plain int"
+trigger:
+  type: signal
+  traffic: { profile: browse, requests: 400, concurrency: 4, seed: 42 }
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/search.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 20
+  signal: { error_type: ZeroDivisionError, route: "/books/search", min_events: 5 }
+  must_add_test: true

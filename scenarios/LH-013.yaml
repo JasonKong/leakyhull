@@ -1,0 +1,18 @@
+id: LH-013
+title: Missing price for orders of deleted books
+kind: runtime
+leak_canary: GT-LH-013-b18da4ce141c
+inject:
+  git_ref: scenario/LH-013
+  commit_message: "orders: build order lines from the catalogue row"
+trigger:
+  type: signal
+  traffic: { profile: orders_lifecycle, requests: 400, concurrency: 4, seed: 42 }
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/orders.py", "src/shop/pricing.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 40
+  signal: { error_type: KeyError, route: "/orders/{order_id}", min_events: 5 }
+  must_add_test: true

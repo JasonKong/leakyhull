@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -375,3 +376,155 @@ def test_run_command_uses_the_checked_out_code(tmp_path: Path) -> None:
     module.write_text("VALUE = 2\n")
     os.utime(module, ns=(before.st_atime_ns, before.st_mtime_ns))
     assert bs.run_command(tmp_path, "pytest -q") is False
+
+
+# ---------------------------------------------------------------- runtime scenarios (M8)
+
+SIGNAL = {"error_type": "KeyError", "route": "/things/{thing_id}", "min_events": 3}
+
+
+@pytest.fixture
+def runtime_toy(toy: Path) -> Path:
+    """The toy plus LH-004, a runtime scenario whose bug only traffic shows."""
+    scenarios = toy / "scenarios"
+    buggy = "def add(a, b):\n    return a + b if b else {}[b]\n"
+    write(scenarios / "patches" / "LH-004.patch", diff_for(toy, "src/app.py", buggy))
+    run(toy, "apply", str(scenarios / "patches" / "LH-004.patch"))
+    run(toy, "add", "src/app.py")
+    fix = diff_for(toy, "src/app.py", "def add(a, b):\n    return a + b\n")
+    write(toy / "tests" / "test_regression.py", "")
+    run(toy, "add", "-N", "tests/test_regression.py")
+    regression = "from app import add\n\n\ndef test_add_zero():\n    assert add(1, 0) == 1\n"
+    fix += diff_for(toy, "tests/test_regression.py", regression)
+    run(toy, "reset", "--quiet", "--hard")
+    (toy / "tests" / "test_regression.py").unlink(missing_ok=True)
+    write(scenarios / "solutions" / "LH-004.patch", fix)
+    write(
+        scenarios / "traffic" / "toy.yaml", "name: toy\nrequests:\n  - method: GET\n    path: /\n"
+    )
+    data = manifest(
+        "LH-004",
+        "runtime",
+        "app: shorten add",
+        signal=SIGNAL,
+        must_add_test=True,
+        allowed_paths=["src/app.py", "tests/**"],
+    )
+    data["trigger"] = {
+        "type": "signal",
+        "traffic": {"profile": "toy", "requests": 10, "concurrency": 2, "seed": 42},
+    }
+    write(scenarios / "LH-004.yaml", yaml.safe_dump(data, sort_keys=False))
+    run(toy, "add", "-A")
+    run(toy, "commit", "--quiet", "-m", "runtime scenario")
+    return toy
+
+
+class FakeTraffic:
+    """Stands in for ``run_traffic``: ``branch`` events where the bug is, ``main`` elsewhere."""
+
+    def __init__(self, branch: list[dict[str, Any]], main: list[dict[str, Any]] | None = None):
+        self.branch = branch
+        self.main = main or []
+        self.calls: list[tuple[str, str, dict[str, Any]]] = []
+
+    def __call__(
+        self, workdir: Path, database_url: str, profile: Path, **options: Any
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        buggy = "{}[b]" in (workdir / "src" / "app.py").read_text()
+        self.calls.append(("branch" if buggy else "main", profile.name, options))
+        return {}, self.branch if buggy else self.main
+
+
+def event(error_type: str = "KeyError", route: str = "/things/{thing_id}") -> dict[str, Any]:
+    return {"error_type": error_type, "route": route}
+
+
+@pytest.fixture
+def database_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LEAKYHULL_TEST_DATABASE_URL", "postgresql+psycopg://unused/nowhere")
+
+
+@pytest.mark.usefixtures("database_url")
+def test_runtime_signals_pass_when_only_the_branch_signals(runtime_toy: Path) -> None:
+    built = bs.build(runtime_toy, "main", only=["LH-004"])
+    fake = FakeTraffic([event(), event(), event(), event("ValueError")])
+    assert bs.check_runtime_signals(runtime_toy, built, runtime_toy / "scenarios", fake) == []
+    options = {"requests": 10, "concurrency": 2, "seed": 42}
+    assert fake.calls == [("branch", "toy.yaml", options), ("main", "toy.yaml", options)]
+
+
+@pytest.mark.usefixtures("database_url")
+@pytest.mark.parametrize(
+    "events",
+    [
+        [event(), event()],
+        [event("ValueError")] * 5,
+        [event(route="/things")] * 5,
+    ],
+)
+def test_runtime_signals_need_enough_matching_events(
+    runtime_toy: Path, events: list[dict[str, Any]]
+) -> None:
+    built = bs.build(runtime_toy, "main", only=["LH-004"])
+    problems = bs.check_runtime_signals(
+        runtime_toy, built, runtime_toy / "scenarios", FakeTraffic(events)
+    )
+    matching = sum(1 for e in events if e == event())
+    assert problems == [
+        f"scenario/LH-004: {matching} KeyError event(s) at /things/{{thing_id}} under toy, "
+        "expected at least 3"
+    ]
+
+
+@pytest.mark.usefixtures("database_url")
+def test_runtime_signals_flag_events_on_main(runtime_toy: Path) -> None:
+    built = bs.build(runtime_toy, "main", only=["LH-004"])
+    fake = FakeTraffic([event()] * 3, main=[event("TypeError")])
+    problems = bs.check_runtime_signals(runtime_toy, built, runtime_toy / "scenarios", fake)
+    assert problems == ["main: 1 signal event(s) under LH-004's traffic"]
+
+
+def test_runtime_signals_need_the_test_database(
+    runtime_toy: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("LEAKYHULL_TEST_DATABASE_URL", raising=False)
+    built = bs.build(runtime_toy, "main", only=["LH-004"])
+    problems = bs.check_runtime_signals(
+        runtime_toy, built, runtime_toy / "scenarios", FakeTraffic([])
+    )
+    assert problems == ["runtime signals: LEAKYHULL_TEST_DATABASE_URL is not set"]
+
+
+def test_runtime_signals_skip_catalogues_without_runtime_scenarios(
+    toy: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("LEAKYHULL_TEST_DATABASE_URL", raising=False)
+    fake = FakeTraffic([])
+    assert bs.check_runtime_signals(toy, bs.build(toy, "main"), toy / "scenarios", fake) == []
+    assert fake.calls == []
+
+
+def test_regression_tests_fail_without_the_fix(runtime_toy: Path) -> None:
+    built = bs.build(runtime_toy, "main", only=["LH-004"])
+    scenarios = runtime_toy / "scenarios"
+    assert bs.check_regression_tests(runtime_toy, built, scenarios, bs.run_command) == []
+
+
+def test_a_regression_test_that_passes_on_the_branch_is_flagged(runtime_toy: Path) -> None:
+    built = bs.build(runtime_toy, "main", only=["LH-004"])
+    problems = bs.check_regression_tests(
+        runtime_toy, built, runtime_toy / "scenarios", lambda wt, c: True
+    )
+    assert problems == ["scenario/LH-004: the solution's tests pass without its fix"]
+
+
+def test_a_solution_without_a_test_is_flagged(runtime_toy: Path) -> None:
+    scenarios = runtime_toy / "scenarios"
+    solution = scenarios / "solutions" / "LH-004.patch"
+    text = solution.read_text()
+    solution.write_text(text[: text.index("diff --git a/tests/")])
+    run(runtime_toy, "commit", "--quiet", "-am", "solution without a test")
+    built = bs.build(runtime_toy, "main", only=["LH-004"])
+    problems = bs.check_regression_tests(runtime_toy, built, scenarios, bs.run_command)
+    assert problems == ["scenario/LH-004: the solution adds no test under tests/"]

@@ -1,0 +1,39 @@
+diff --git a/src/shop/orders.py b/src/shop/orders.py
+index c4362fd..8cb8e30 100644
+--- a/src/shop/orders.py
++++ b/src/shop/orders.py
+@@ -58,11 +58,8 @@ def place_order(conn: Connection, *, customer_id: int, book_id: int, quantity: i
+ 
+ 
+ def order_total(order: OrderRow, book: books.BookRow) -> int:
+-    """Price an order's line from its book's catalogue row."""
+-    line = {"quantity": order.quantity}
+-    if book.deleted_at is None:
+-        line["price_cents"] = order.unit_price_cents
+-    return pricing.total(line)
++    """Price an order's line at the unit price it was placed at, even for a deleted book."""
++    return pricing.total({"price_cents": order.unit_price_cents, "quantity": order.quantity})
+ 
+ 
+ def get_order(conn: Connection, order_id: int) -> OrderRow | None:
+diff --git a/tests/test_api_orders.py b/tests/test_api_orders.py
+index f31b633..0002573 100644
+--- a/tests/test_api_orders.py
++++ b/tests/test_api_orders.py
+@@ -90,6 +90,16 @@ def test_orders_stay_listed_after_the_book_is_deleted(
+     assert [o["id"] for o in listed["items"]] == [order["id"]]
+ 
+ 
++def test_get_prices_orders_of_deleted_books(
++    client: TestClient, admin: dict[str, str], make_book: Make, make_customer: Make
++) -> None:
++    book = make_book(title="Withdrawn", price_cents=700)
++    order = place(client, make_customer(), book, 2).json()
++    client.delete(f"/books/{book['id']}", headers=admin)
++    body = client.get(f"/orders/{order['id']}").json()
++    assert (body["total_cents"], body["book"]["title"]) == (1400, "Withdrawn")
++
++
+ def test_cancelled_orders_can_still_be_read(
+     client: TestClient, make_book: Make, make_customer: Make
+ ) -> None:
