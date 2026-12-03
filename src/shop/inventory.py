@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Optional
 
 from sqlalchemy import Connection, func, insert, select, update
 
@@ -25,7 +25,7 @@ class AdjustmentRow:
     reason: str
     delta: int
     stock_after: int
-    note: str | None
+    note: Optional[str]
     created_at: datetime
 
 
