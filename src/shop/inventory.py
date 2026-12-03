@@ -116,7 +116,7 @@ def list_adjustments(
     rows = conn.execute(
         select(stock_adjustments)
         .where(mine)
-        .order_by(stock_adjustments.c.created_at.desc(), stock_adjustments.c.id.desc())
+        .order_by(stock_adjustments.c.created_at, stock_adjustments.c.id)
         .limit(page_size)
         .offset(start)
     )
