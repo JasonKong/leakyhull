@@ -37,7 +37,7 @@ def create_customer(payload: CustomerCreate, db: DbDep) -> dict[str, Any]:
     try:
         email = customers.normalise_email(payload.email)
     except ValueError as exc:
-        raise domain_error(422, "invalid_email", "email is not an email address") from exc
+        raise domain_error(422, "invalid_email", "email is not an email address")
     try:
         with db.transaction() as conn:
             customer = customers.create_customer(conn, email)
