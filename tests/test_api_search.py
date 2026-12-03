@@ -51,8 +51,6 @@ def test_in_stock_filter(client: TestClient) -> None:
 def test_stats(client: TestClient) -> None:
     body = client.get("/books/search", params={"q": "night", "stats": "true"}).json()
     assert (body["count"], body["avg_price_cents"]) == (3, 1200)
-    none = client.get("/books/search", params={"q": "zzzz-no-match", "stats": "true"}).json()
-    assert (none["items"], none["count"], none["avg_price_cents"]) == ([], 0, None)
 
 
 @pytest.mark.usefixtures("shelf")

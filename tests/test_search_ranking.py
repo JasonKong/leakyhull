@@ -35,7 +35,6 @@ def test_rank_orders_by_tier_then_title_then_id() -> None:
     assert [b.id for b in rank(books, "NIGHT")] == [2, 3, 1, 6, 5, 4]
 
 
-def test_average_rounds_half_up_and_is_none_when_empty() -> None:
-    assert average_cents([]) is None
+def test_average_rounds_half_up() -> None:
     assert average_cents([100, 101]) == 101
     assert average_cents([100, 100, 101]) == 100

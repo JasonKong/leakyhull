@@ -68,8 +68,6 @@ def rank(rows: Iterable[BookRow], query: str) -> list[BookRow]:
     return [book for _, book in matched]
 
 
-def average_cents(prices: list[int]) -> int | None:
-    """Mean price rounded half-up to a whole cent, or ``None`` when nothing matched."""
-    if not prices:
-        return None
+def average_cents(prices: list[int]) -> int:
+    """Mean price rounded half-up to a whole cent."""
     return (2 * sum(prices) + len(prices)) // (2 * len(prices))
