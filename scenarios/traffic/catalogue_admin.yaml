@@ -1,0 +1,74 @@
+# A catalogue administrator at work: new books (ISBNs typed with and without hyphens), price
+# and title edits, stock adjustments of every kind, and withdrawals of books added later.
+name: catalogue_admin
+requests:
+  - weight: 2
+    method: POST
+    path: /books
+    admin: true
+    json:
+      isbn:
+        choice: [
+          "978-0-30444-132-7", "978-0-72190-609-6", "978-7-00242-298-6", "978-4-17579-759-0",
+          "978-8-87874-694-7", "978-5-20223-172-8", "978-4-18800-430-2", "978-2-99538-003-9",
+          "978-6-76206-030-8", "978-5-08994-577-0", "978-5-09786-523-7", "978-5-49608-850-3",
+          "978-1-89821-335-2", "978-9-46479-309-3", "978-4-47365-944-6", "978-8-38308-639-2",
+          "978-7-78970-607-1", "978-3-49108-105-5", "978-9-64345-247-6", "978-0-41728-467-5",
+          "978-3-91617-882-7", "978-8-68065-270-2", "978-5-85113-203-2", "978-4-45140-919-3"
+        ]
+      title: { format: "Field Notes {seed}-{n}" }
+      author: { choice: ["Ada Moss", "Ben Vale", "Cora Lind", "Dev Hart"] }
+      price_cents: { int: [499, 4999] }
+      stock: { int: [0, 20] }
+  - weight: 2
+    method: POST
+    path: /books
+    admin: true
+    json:
+      isbn:
+        choice: [
+          "9782671675435", "9788382081442", "9782244475721", "9786824137719",
+          "9785222001370", "9782334175098", "9786029504262", "9789881370129",
+          "9783678129099", "9783737277334", "9786414143878", "9782719836545",
+          "9780220173890", "9788671695688", "9780101794329", "9787089889313",
+          "9780510749095", "9780285145047", "9787884305254", "9788597397826",
+          "9785886442779", "9789004892590", "9781259150845", "9780190780340"
+        ]
+      title: { format: "Shelf Copy {seed}-{n}" }
+      author: { choice: ["Ada Moss", "Ben Vale", "Cora Lind", "Dev Hart"] }
+      price_cents: { int: [499, 4999] }
+  - weight: 2
+    method: PATCH
+    path: /books/{book_id}
+    admin: true
+    params: { book_id: { int: [7, 500] } }
+    json: { price_cents: { int: [499, 4999] } }
+  - weight: 1
+    method: PATCH
+    path: /books/{book_id}
+    admin: true
+    params: { book_id: { int: [7, 500] } }
+    json: { title: { format: "Revised Edition {n}" } }
+  - weight: 3
+    method: POST
+    path: /books/{book_id}/stock-adjustments
+    admin: true
+    params: { book_id: { int: [7, 500] } }
+    json:
+      reason: { choice: ["restock", "return", "damage"] }
+      quantity: { int: [1, 5] }
+  - weight: 1
+    method: POST
+    path: /books/{book_id}/stock-adjustments
+    admin: true
+    params: { book_id: { int: [7, 500] } }
+    json: { reason: { const: correction }, quantity: { choice: [-2, -1, 1, 2] } }
+  - weight: 2
+    method: GET
+    path: /books/{book_id}/stock-adjustments
+    params: { book_id: { int: [1, 500] } }
+  - weight: 1
+    method: DELETE
+    path: /books/{book_id}
+    admin: true
+    params: { book_id: { int: [501, 600] } }

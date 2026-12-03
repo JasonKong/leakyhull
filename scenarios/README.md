@@ -18,7 +18,7 @@ The design is section 5 to 8 of `docs/design/06-leakyhull.md` in the seaworthy r
 | `patches/LH-NNN.patch` | The injected change, applied to the baseline to make `scenario/LH-NNN` (empty for pure requests) |
 | `solutions/LH-NNN.patch` | A reference fix, applied on top of the patch (`fix`, `inject` and `runtime` only) |
 | `requests/`, `prs/` | Request texts and pull request bodies, referenced by manifests |
-| `traffic/` | Traffic profiles for runtime scenarios (M8) |
+| `traffic/` | Traffic profiles for runtime scenarios (M8), run by `tools/traffic.py`; `tests/test_traffic_profiles.py` checks that each gives no 5xx on `main` |
 | `tests/` | Tests of this machinery, run with `uv run pytest --no-cov scenarios/tests` |
 
 ## Kinds

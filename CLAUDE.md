@@ -24,7 +24,7 @@ uv run mypy                                        # check: mypy
   `LEAKYHULL_SIGNALS_ENABLED=true` and `LEAKYHULL_SIGNALS_URL` are set.
 - `migrations/`: plain SQL files applied in order by `python -m shop.migrate`.
 - `tests/`: application tests, flat (`tests/test_<area>.py`).
-- `tools/`: maintenance scripts.
+- `tools/`: maintenance scripts; `tools/traffic.py` sends seeded traffic to a running app.
 
 ## Conventions
 

@@ -1,0 +1,38 @@
+# Light, mixed traffic over the whole API: mostly reads, a few orders.
+name: baseline
+requests:
+  - weight: 2
+    method: GET
+    path: /healthz
+  - weight: 4
+    method: GET
+    path: /books
+    query: { page: { int: [1, 5] }, page_size: { choice: [10, 20] } }
+  - weight: 4
+    method: GET
+    path: /books/{book_id}
+    params: { book_id: { int: [1, 520] } }
+  - weight: 3
+    method: GET
+    path: /books/search
+    query: { q: { choice: ["night", "garden", "river", "silver", "the"] } }
+  - weight: 1
+    method: GET
+    path: /books/{book_id}/stock-adjustments
+    params: { book_id: { int: [1, 500] } }
+  - weight: 2
+    method: GET
+    path: /customers/{customer_id}
+    params: { customer_id: { int: [1, 130] } }
+  - weight: 2
+    method: GET
+    path: /orders
+    query: { customer_id: { int: [1, 120] }, page_size: { const: 10 } }
+  - weight: 2
+    method: GET
+    path: /orders/{order_id}
+    params: { order_id: { int: [1, 1500] } }
+  - weight: 1
+    method: POST
+    path: /orders
+    json: { customer_id: { int: [1, 120] }, book_id: { int: [7, 500] }, quantity: { int: [1, 2] } }

@@ -1,0 +1,30 @@
+# A shopper browsing the catalogue: list pages in every order, searches with and without
+# stats (including searches that find nothing), and book pages. Page numbers run well past the
+# last page of a 500-book catalogue.
+name: browse
+requests:
+  - weight: 5
+    method: GET
+    path: /books
+    query:
+      page: { int: [1, 40] }
+      page_size: { choice: [10, 20, 50] }
+      sort: { choice: ["title", "author", "price_cents", "created_at"] }
+      order: { choice: ["asc", "desc"] }
+  - weight: 3
+    method: GET
+    path: /books/search
+    query:
+      q: { choice: ["night", "garden", "river", "silver", "quiet tide", "café", "100%", "zzzz-no-match", "qqqq"] }
+      stats: { const: true }
+  - weight: 2
+    method: GET
+    path: /books/search
+    query:
+      q: { choice: ["night", "harbour", "the", "lantern"] }
+      in_stock: { choice: [true, false] }
+      page_size: { choice: [5, 10] }
+  - weight: 2
+    method: GET
+    path: /books/{book_id}
+    params: { book_id: { int: [1, 520] } }

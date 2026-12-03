@@ -16,18 +16,30 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import secrets
+import socket
 import subprocess
 import sys
 import tarfile
 import tempfile
-from collections.abc import Callable, Mapping
+import threading
+import time
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
+from typing import IO, Any
+from urllib.parse import quote
+
+import httpx
 
 try:  # run as a script (python tools/build_scenarios.py) or imported as tools.build_scenarios
+    from tools import traffic
     from tools import validate_scenarios as vs
 except ImportError:  # pragma: no cover
+    import traffic  # type: ignore[no-redef,import-not-found]
     import validate_scenarios as vs  # type: ignore[no-redef,import-not-found]
 
 REPO = vs.REPO
@@ -385,6 +397,192 @@ def run_checks(repo: Path, built: Build, checks: list[Check] | None = None) -> l
         for check in CHECKS if checks is None else checks:
             problems += check(repo, built, scenarios)
     return problems
+
+
+# ---------------------------------------------------------------- the application under traffic
+
+
+class SignalSink:
+    """A fake C3 endpoint on 127.0.0.1 that keeps every event it accepts."""
+
+    def __init__(self) -> None:
+        self.token = secrets.token_hex(16)
+        self.events: list[dict[str, Any]] = []
+        self.unauthorised = 0
+        self._lock = threading.Lock()
+        sink = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                if self.headers.get("Authorization") != f"Bearer {sink.token}":
+                    with sink._lock:
+                        sink.unauthorised += 1
+                    self._reply(401)
+                    return
+                try:
+                    events = json.loads(body)["events"]
+                except (ValueError, KeyError, TypeError):
+                    self._reply(422)
+                    return
+                with sink._lock:
+                    sink.events.extend(events)
+                self._reply(202)
+
+            def _reply(self, status: int) -> None:
+                self.send_response(status)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args: Any) -> None:
+                del args
+
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self._server.server_address[1]}/api/signals"
+
+    def __enter__(self) -> SignalSink:
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self._server.shutdown()
+        self._server.server_close()
+
+
+def free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port: int = sock.getsockname()[1]
+        return port
+
+
+@contextmanager
+def scratch_database(database_url: str) -> Iterator[str]:
+    """A fresh schema in ``database_url``, dropped afterwards. Yields a URL that uses it."""
+    from sqlalchemy import create_engine, text
+
+    name = f"rt_{secrets.token_hex(4)}"
+    engine = create_engine(database_url)
+    with engine.begin() as conn:
+        conn.execute(text(f'CREATE SCHEMA "{name}"'))
+    joiner = "&" if "?" in database_url else "?"
+    try:
+        yield f"{database_url}{joiner}options={quote(f'-csearch_path={name}')}"
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text(f'DROP SCHEMA "{name}" CASCADE'))
+        engine.dispose()
+
+
+@dataclass(frozen=True)
+class RunningApp:
+    base_url: str
+    admin_token: str
+
+
+def _app_env(
+    workdir: Path, database_url: str, admin_token: str, sink: SignalSink | None
+) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("LEAKYHULL_")}
+    env.update(
+        PYTHONPATH=str(workdir / "src"),
+        LEAKYHULL_DATABASE_URL=database_url,
+        LEAKYHULL_ADMIN_TOKEN=admin_token,
+        LEAKYHULL_ENVIRONMENT="local",
+        LEAKYHULL_RELEASE=git(workdir, "rev-parse", "--short=7", "HEAD", check=False) or "unknown",
+    )
+    if sink is not None:
+        env.update(
+            LEAKYHULL_SIGNALS_ENABLED="true",
+            LEAKYHULL_SIGNALS_URL=sink.url,
+            LEAKYHULL_SIGNALS_TOKEN=sink.token,
+        )
+    return env
+
+
+@contextmanager
+def running_app(
+    workdir: Path, database_url: str, sink: SignalSink | None = None, ready_within: float = 30.0
+) -> Iterator[RunningApp]:
+    """Migrate and seed (42) ``database_url`` and serve ``workdir``'s application on a free local
+    port, with the reporter pointed at ``sink`` when given. On exit the application is stopped
+    gracefully, so the reporter flushes before the sink is read."""
+    admin_token = secrets.token_hex(16)
+    env = _app_env(workdir, database_url, admin_token, sink)
+    for step in (["-m", "shop.migrate"], ["-m", "shop.seed", "--seed", "42"]):
+        done = subprocess.run(  # noqa: S603 - fixed arguments, the current interpreter
+            [sys.executable, *step], cwd=workdir, env=env, capture_output=True, text=True
+        )
+        if done.returncode != 0:
+            raise BuildError(f"{' '.join(step[1:])} failed: {done.stderr.strip()[-2000:]}")
+    port = free_port()
+    base_url = f"http://127.0.0.1:{port}"
+    command = [sys.executable, "-m", "uvicorn", "--factory", "shop.app:create_app"]
+    command += ["--host", "127.0.0.1", "--port", str(port), "--no-access-log"]
+    with tempfile.TemporaryFile("w+", encoding="utf-8") as log:
+        process = subprocess.Popen(  # noqa: S603 - fixed arguments, the current interpreter
+            command, cwd=workdir, env=env, stdout=log, stderr=subprocess.STDOUT
+        )
+        try:
+            _wait_until_ready(base_url, process, log, ready_within)
+            yield RunningApp(base_url, admin_token)
+        finally:
+            process.terminate()  # uvicorn shuts down gracefully; the reporter flushes
+            try:
+                process.wait(timeout=15)
+            except subprocess.TimeoutExpired:  # pragma: no cover - a hung shutdown
+                process.kill()
+                process.wait()
+
+
+def _wait_until_ready(
+    base_url: str, process: subprocess.Popen[bytes], log: IO[str], within: float
+) -> None:
+    deadline = time.monotonic() + within
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            log.seek(0)
+            raise BuildError(f"the application exited: {log.read().strip()[-2000:]}")
+        try:
+            if httpx.get(f"{base_url}/healthz", timeout=1.0).status_code == 200:
+                return
+        except httpx.TransportError:
+            pass
+        time.sleep(0.1)
+    raise BuildError(f"the application at {base_url} was not ready within {within:.0f} s")
+
+
+def run_traffic(
+    workdir: Path,
+    database_url: str,
+    profile: Path,
+    *,
+    requests: int,
+    concurrency: int,
+    seed: int,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Serve ``workdir`` on a fresh copy of the seed data, run ``profile`` against it with the
+    reporter pointed at a fake sink, and return the traffic summary and the events received."""
+    with (
+        SignalSink() as sink,
+        scratch_database(database_url) as url,
+        running_app(workdir, url, sink) as app,
+    ):
+        summary = traffic.run(
+            app.base_url,
+            traffic.load_profile(profile),
+            requests=requests,
+            concurrency=concurrency,
+            seed=seed,
+            admin_token=app.admin_token,
+        )
+    if sink.unauthorised:
+        raise BuildError(f"the reporter sent {sink.unauthorised} batch(es) the sink refused")
+    return summary, list(sink.events)
 
 
 # ---------------------------------------------------------------- push

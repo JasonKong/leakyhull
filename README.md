@@ -75,6 +75,27 @@ secrets, batched (up to 100 per request, every 2 seconds or at 50 queued) and re
 connection errors, timeouts, 429 and 5xx; on shutdown the app flushes for at most 2 seconds. The
 reporter never changes a response and never raises into the app.
 
+### Sending traffic
+
+`tools/traffic.py` sends seeded HTTP traffic to a running app and prints a JSON summary: status
+counts by route, transport errors, and p50 and p95 latency. It runs a traffic profile (YAML; the
+format is in the script's docstring). The profiles live on `main` in `scenarios/traffic/`, so run
+the generator from a checkout of `main`, against an app started as above, from any commit:
+
+```bash
+uv run python tools/traffic.py --base-url http://127.0.0.1:8090 \
+  --profile scenarios/traffic/<name>.yaml --requests 400 --concurrency 4 --seed 42
+```
+
+The same seed always gives the same requests, and request `n` carries
+`X-Correlation-Id: tr-<seed>-<n>`, so each signal event leads back to the request behind it. Requests
+marked `admin` in the profile send `X-Admin-Token` from `--admin-token` (default:
+`$LEAKYHULL_ADMIN_TOKEN`). Only `localhost`, `127.0.0.1`, `::1` and single-label (Compose service)
+hosts are accepted unless `--allow-remote` is given, and the rate is capped at `--rate` requests per
+second (default 50). The exit code is 0 even when the app answers 5xx, 2 when it cannot be reached,
+and 1 for a bad profile or a refused host. `--dry-run` prints the planned requests without sending
+them.
+
 ## Checks
 
 These are the three CI checks, by name:
