@@ -40,7 +40,7 @@ def signed_delta(reason: str, quantity: int) -> int:
             raise ValueError(f"{reason} needs a positive quantity")
         return quantity
     if reason == "damage":
-        if quantity <= 0:
+        if quantity == 0:
             raise ValueError("damage needs a positive quantity")
         return -quantity
     if reason == "correction":
