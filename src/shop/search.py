@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 
 from sqlalchemy import Connection, func, or_, select
 
@@ -22,7 +22,7 @@ def search_books(
     query: str,
     *,
     in_stock: bool = False,
-    extra: Mapping[str, str] | None = None,
+    extra: dict[str, str] = {},
 ) -> list[BookRow]:
     """Live books whose title or author contains ``query``, case-insensitively.
 
