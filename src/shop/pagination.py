@@ -26,7 +26,7 @@ def page_bounds(page: int, page_size: int) -> tuple[int, int]:
 def page_of[T](items: list[T], *, page: int, page_size: int, total: int) -> Page[T]:
     """Wrap one page of ``items`` taken from a result of ``total`` rows."""
     _, end = page_bounds(page, page_size)
-    return Page(items=items, page=page, page_size=page_size, total=total, has_next=end < total)
+    return Page(items=items, page=page, page_size=page_size, total=total, has_next=end <= total)
 
 
 def slice_page[T](items: Sequence[T], page: int, page_size: int) -> Page[T]:
