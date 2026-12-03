@@ -79,7 +79,7 @@ def list_orders(
         conditions.append(orders.c.status == status)
     if since is not None:
         conditions.append(orders.c.created_at >= since)
-    total = conn.execute(select(func.count()).select_from(orders).where(*conditions)).scalar_one()
+    total = conn.execute(select(func.count()).select_from(orders)).scalar_one()
     rows = conn.execute(
         select(orders)
         .where(*conditions)
