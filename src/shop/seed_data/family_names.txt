@@ -1,3 +1,5 @@
+# Family names for generated authors and customers, one per line. Lines starting with #
+# are comments.
 Abbott
 Alvarez
 Banks
