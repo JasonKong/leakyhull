@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-WEIGHTS = (1, 3)
+WEIGHTS = (3, 1)
 
 
 def normalise(raw: str) -> str:
