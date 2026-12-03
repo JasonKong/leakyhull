@@ -16,6 +16,6 @@ def total(line: Mapping[str, int]) -> int:
     """
     subtotal = line["price_cents"] * line["quantity"]
     if line["quantity"] >= BULK_QUANTITY:
-        discount = (subtotal * BULK_DISCOUNT_PERCENT + 50) // 100
+        discount = subtotal * BULK_DISCOUNT_PERCENT // 100
         return subtotal - discount
     return subtotal
