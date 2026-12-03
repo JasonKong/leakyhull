@@ -20,6 +20,8 @@ uv run mypy                                        # check: mypy
 ## Layout
 
 - `src/shop/`: the application package (`app.py` factory, domain modules, `routes/`).
+- `src/shop/reporter/`: the signal reporter (C3 events for unhandled exceptions); off unless
+  `LEAKYHULL_SIGNALS_ENABLED=true` and `LEAKYHULL_SIGNALS_URL` are set.
 - `migrations/`: plain SQL files applied in order by `python -m shop.migrate`.
 - `tests/`: application tests, flat (`tests/test_<area>.py`).
 - `tools/`: maintenance scripts.
