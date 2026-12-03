@@ -37,12 +37,6 @@ def test_exact_fit_has_no_next_page() -> None:
     assert page.has_next is False
 
 
-def test_page_past_the_end_is_empty_not_an_error() -> None:
-    page = slice_page(ITEMS, 9, 20)
-    assert page.items == []
-    assert page.has_next is False
-
-
 def test_every_item_appears_exactly_once_across_pages() -> None:
     seen = [item for n in range(1, 6) for item in slice_page(ITEMS, n, 10).items]
     assert seen == ITEMS

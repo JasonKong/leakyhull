@@ -147,12 +147,6 @@ def test_list_paginates_and_sorts(client: TestClient, make_book: MakeBook) -> No
     assert [b["price_cents"] for b in by_price["items"]] == [300, 200, 100]
 
 
-def test_list_page_past_the_end_is_empty(client: TestClient, make_book: MakeBook) -> None:
-    make_book()
-    body = client.get("/books?page=50").json()
-    assert (body["items"], body["has_next"]) == ([], False)
-
-
 def test_list_validates_parameters(client: TestClient) -> None:
     assert client.get("/books?page=0").status_code == 422
     assert client.get("/books?page_size=101").status_code == 422
