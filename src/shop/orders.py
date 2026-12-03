@@ -57,6 +57,14 @@ def place_order(conn: Connection, *, customer_id: int, book_id: int, quantity: i
     return to_order(row)
 
 
+def order_total(order: OrderRow, book: books.BookRow) -> int:
+    """Price an order's line from its book's catalogue row."""
+    line = {"quantity": order.quantity}
+    if book.deleted_at is None:
+        line["price_cents"] = order.unit_price_cents
+    return pricing.total(line)
+
+
 def get_order(conn: Connection, order_id: int) -> OrderRow | None:
     row = conn.execute(select(orders).where(orders.c.id == order_id)).one_or_none()
     return to_order(row) if row is not None else None

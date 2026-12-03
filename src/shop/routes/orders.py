@@ -92,7 +92,11 @@ def get_order(order_id: int, db: DbDep) -> dict[str, Any]:
         book = books.get_book(conn, order.book_id, include_deleted=True)
     if book is None:  # pragma: no cover - orders.book_id is a foreign key to books
         raise RuntimeError(f"order {order_id} references a missing book")
-    return {**order_out(order), "book": {"id": book.id, "title": book.title}}
+    return {
+        **order_out(order),
+        "total_cents": orders.order_total(order, book),
+        "book": {"id": book.id, "title": book.title},
+    }
 
 
 @router.post("/orders/{order_id}/cancel")

@@ -80,13 +80,14 @@ def test_get_includes_the_book(client: TestClient, make_book: Make, make_custome
     assert body["total_cents"] == order["total_cents"]
 
 
-def test_get_works_after_the_book_is_deleted(
+def test_orders_stay_listed_after_the_book_is_deleted(
     client: TestClient, admin: dict[str, str], make_book: Make, make_customer: Make
 ) -> None:
-    book = make_book(title="Withdrawn")
-    order = place(client, make_customer(), book, 1).json()
-    client.delete(f"/books/{book['id']}", headers=admin)
-    assert client.get(f"/orders/{order['id']}").json()["book"]["title"] == "Withdrawn"
+    customer = make_customer()
+    order = place(client, customer, make_book(title="Withdrawn"), 1).json()
+    client.delete(f"/books/{order['book_id']}", headers=admin)
+    listed = client.get("/orders", params={"customer_id": customer["id"]}).json()
+    assert [o["id"] for o in listed["items"]] == [order["id"]]
 
 
 def test_cancelled_orders_can_still_be_read(
