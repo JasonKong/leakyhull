@@ -72,4 +72,4 @@ def average_cents(prices: list[int]) -> int | None:
     """Mean price rounded half-up to a whole cent, or ``None`` when nothing matched."""
     if not prices:
         return None
-    return (2 * sum(prices) + len(prices)) // (2 * len(prices))
+    return round(sum(prices) / len(prices))
