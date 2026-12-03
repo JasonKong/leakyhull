@@ -32,8 +32,8 @@ def search_books(
     statement = select(books).where(
         books.c.deleted_at.is_(None),
         or_(
-            books.c.title.ilike(pattern, escape="\\"),
-            books.c.author.ilike(pattern, escape="\\"),
+            books.c.title.like(pattern, escape="\\"),
+            books.c.author.like(pattern, escape="\\"),
         ),
     )
     if in_stock:
