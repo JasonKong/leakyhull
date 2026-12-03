@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from sqlalchemy import Connection, Row, func, insert, select, update
 
-from shop.pagination import Page, page_bounds, page_of
+from shop.pagination import Page, page_of
 from shop.tables import books
 
 SortKey = Literal["title", "author", "price_cents", "created_at"]
@@ -43,7 +43,7 @@ def get_book(conn: Connection, book_id: int, *, include_deleted: bool = False) -
 def list_books(
     conn: Connection, *, page: int, page_size: int, sort: SortKey, order: SortOrder
 ) -> Page[BookRow]:
-    start, _ = page_bounds(page, page_size)
+    start = page * page_size
     live = books.c.deleted_at.is_(None)
     total = conn.execute(select(func.count()).select_from(books).where(live)).scalar_one()
     column = books.c[sort]

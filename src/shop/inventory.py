@@ -10,7 +10,7 @@ from sqlalchemy import Connection, func, insert, select, update
 
 from shop import books
 from shop.errors import domain_error
-from shop.pagination import Page, page_bounds, page_of
+from shop.pagination import Page, page_of
 from shop.tables import books as books_table
 from shop.tables import stock_adjustments
 
@@ -108,7 +108,7 @@ def adjust_stock(
 def list_adjustments(
     conn: Connection, book_id: int, *, page: int, page_size: int
 ) -> Page[AdjustmentRow]:
-    start, _ = page_bounds(page, page_size)
+    start = page * page_size
     mine = stock_adjustments.c.book_id == book_id
     total = conn.execute(
         select(func.count()).select_from(stock_adjustments).where(mine)
