@@ -83,9 +83,16 @@ def list_books(
     return page_out(result)
 
 
+def valid_isbn(raw: str) -> bool:
+    """True for an ISBN-13 with a correct check digit; spaces are ignored."""
+    digits = raw.replace(" ", "")
+    number = int(digits)
+    return len(digits) == 13 and number % 10 == isbn.check_digit(digits[:12])
+
+
 @router.post("/books", status_code=201, dependencies=[Admin])
 def create_book(payload: BookCreate, db: DbDep) -> dict[str, Any]:
-    if not isbn.is_valid(payload.isbn):
+    if not valid_isbn(payload.isbn):
         raise domain_error(422, "invalid_isbn", "isbn must be a valid ISBN-13")
     try:
         with db.transaction() as conn:

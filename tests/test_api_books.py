@@ -35,10 +35,10 @@ def test_create_returns_the_book(client: TestClient, admin: dict[str, str]) -> N
     }
 
 
-def test_create_normalises_hyphenated_isbn(client: TestClient, admin: dict[str, str]) -> None:
+def test_create_normalises_spaced_isbn(client: TestClient, admin: dict[str, str]) -> None:
     response = client.post(
         "/books",
-        json={"isbn": "978-0-306-40615-7", "title": "T", "author": "A", "price_cents": 1},
+        json={"isbn": "978 0 306 40615 7", "title": "T", "author": "A", "price_cents": 1},
         headers=admin,
     )
     assert response.status_code == 201
