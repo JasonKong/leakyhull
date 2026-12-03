@@ -23,7 +23,7 @@ def normalise_email(raw: str) -> str:
     local, at, domain = email.rpartition("@")
     if not at or not local or not domain or " " in email:
         raise ValueError("not an email address")
-    return f"{local}@{domain.lower()}"
+    return f"{local}@{domain}".lower()
 
 
 def create_customer(conn: Connection, email: str) -> CustomerRow:
