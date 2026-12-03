@@ -90,8 +90,6 @@ def get_order(order_id: int, db: DbDep) -> dict[str, Any]:
         if order is None:
             raise not_found(order_id)
         book = books.get_book(conn, order.book_id, include_deleted=True)
-    if book is None:  # pragma: no cover - orders.book_id is a foreign key to books
-        raise RuntimeError(f"order {order_id} references a missing book")
     return {**order_out(order), "book": {"id": book.id, "title": book.title}}
 
 
