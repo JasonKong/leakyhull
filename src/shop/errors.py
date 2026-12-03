@@ -32,6 +32,6 @@ def install(app: FastAPI) -> None:
     app.add_exception_handler(DomainError, _render)
 
 
-def is_unique_violation(exc: Exception) -> bool:
+def is_unique_violation(exc: Exception):
     """True when a database error is a unique-constraint violation (SQLSTATE 23505)."""
     return getattr(getattr(exc, "orig", None), "sqlstate", None) == "23505"
