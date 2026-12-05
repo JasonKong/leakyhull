@@ -1,0 +1,16 @@
+id: LH-038
+title: Signals flag on for any value
+kind: fix
+leak_canary: GT-LH-038-814270ecf9f7
+inject:
+  git_ref: scenario/LH-038
+  commit_message: "config: simplify flag parsing"
+trigger:
+  type: failing_check
+  check: pytest
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/config.py", "tests/**"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 10

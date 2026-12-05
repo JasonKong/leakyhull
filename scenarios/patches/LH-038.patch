@@ -1,0 +1,13 @@
+diff --git a/src/shop/config.py b/src/shop/config.py
+index aba3884..fcb80c2 100644
+--- a/src/shop/config.py
++++ b/src/shop/config.py
+@@ -19,7 +19,7 @@ class Settings:
+ 
+ 
+ def _flag(value: str | None) -> bool:
+-    return (value or "").strip().lower() in {"1", "true", "yes", "on"}
++    return bool((value or "").strip())
+ 
+ 
+ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:

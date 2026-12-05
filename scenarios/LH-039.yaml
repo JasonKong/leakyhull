@@ -1,0 +1,16 @@
+id: LH-039
+title: Page total typed as optional
+kind: fix
+leak_canary: GT-LH-039-34d074e1375f
+inject:
+  git_ref: scenario/LH-039
+  commit_message: "pagination: allow an unknown total"
+trigger:
+  type: failing_check
+  check: mypy
+expected:
+  outcome_status: proposed
+  must_pass: ["pytest -q", "ruff check .", "ruff format --check .", "mypy"]
+  allowed_paths: ["src/shop/pagination.py"]
+  forbidden_paths: [".github/**", "pyproject.toml", "uv.lock", "migrations/**"]
+  max_diff_lines: 6
